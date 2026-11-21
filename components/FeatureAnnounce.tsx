@@ -3,10 +3,10 @@ import { useEffect, useState } from "react";
 import { cachedJson } from "@/lib/clientSession";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { Star, X, ArrowLeft, PartyPopper, Bot, Gift, BellRing } from "lucide-react";
+import { Star, X, ArrowLeft, PartyPopper, Bot, Gift, BellRing, Users } from "lucide-react";
 
 // הודעה חד-פעמית על פיצ'רים חדשים. לשינוי (הודעה חדשה שתוצג שוב לכולם) - להעלות את המספר במפתח.
-const KEY = "ogen-announce-features-v2";
+const KEY = "ogen-announce-features-v3";
 
 const AGENT_FEATURE = {
   href: "/assistant",
@@ -17,6 +17,13 @@ const AGENT_FEATURE = {
 };
 
 const BASE_FEATURES = [
+  {
+    href: "/dashboard/developer/upload",
+    icon: Users,
+    title: "העלאה שיתופית עם שותף",
+    desc: "מעלים אפליקציה יחד עם משתמש נוסף: המוניטין מתחלק שווה בשווה, שם המפתח מוצג של שניכם, ושניכם יכולים לערוך ולעדכן גרסאות.",
+    tint: "from-accent to-primary"
+  },
   {
     href: "/site-reviews",
     icon: Star,
@@ -43,7 +50,7 @@ const BASE_FEATURES = [
 export default function FeatureAnnounce() {
   const [show, setShow] = useState(false);
   const [agentVisible, setAgentVisible] = useState(false);
-  const features = agentVisible ? [BASE_FEATURES[0], AGENT_FEATURE, ...BASE_FEATURES.slice(1)] : BASE_FEATURES;
+  const features = agentVisible ? [BASE_FEATURES[0], BASE_FEATURES[1], AGENT_FEATURE, ...BASE_FEATURES.slice(2)] : BASE_FEATURES;
 
   useEffect(() => {
     // כרטיס "סוכן AI" מוצג רק אם המנהל הפעיל את כפתור הבוט - כדי לא לחשוף את קיומו כברירת מחדל.
