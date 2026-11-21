@@ -12,6 +12,8 @@ import { assignSlug } from "@/lib/appSlug";
 import { isImagesBanned, IMAGES_BANNED_MESSAGE } from "@/lib/imageBan";
 import { cleanPackageName } from "@/lib/appPath";
 import { validateVideoRequest, isValidVideoKey } from "@/lib/media";
+import { resolvePartner } from "@/lib/partners";
+import { notifyUsers } from "@/lib/notifications";
 
 export async function POST(request: Request) {
   const result = await requireProfile();
@@ -24,7 +26,7 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json();
-  const { name, shortDescription, descriptionHtml, version, category, fileKey, fileName, fileSize, iconKey, minAndroidVersion, offlineSupport, zipTarget, packageName, screenshotKeys, videoKey } = body;
+  const { name, shortDescription, descriptionHtml, version, category, fileKey, fileName, fileSize, iconKey, minAndroidVersion, offlineSupport, zipTarget, packageName, screenshotKeys, videoKey, partnerUsername } = body;
   // "אופליין / אונליין / לא ידוע" - נשאל תמיד באותה חלונית אישור כמו שאלת הנטפרי; אם משום
   // מה לא הגיע ערך תקין (למשל מטופס ישן שעוד לא עודכן), נופלים חזרה ל"לא ידוע" בלי להכשיל
   // את ההעלאה כולה בגלל זה.
@@ -40,6 +42,14 @@ export async function POST(request: Request) {
   // המכשיר שלהם תואם, לפני שהם מורידים.
   if (!minAndroidVersion || !String(minAndroidVersion).trim()) {
     return NextResponse.json({ error: "חובה לציין גרסת אנדרואיד מינימלית נדרשת" }, { status: 400 });
+  }
+
+  // העלאה שיתופית: שני שותפים שווים - המוניטין מתחלק ביניהם, ושניהם יכולים לערוך ולעדכן גרסאות.
+  let partner: { id: string; username: string } | null = null;
+  if (typeof partnerUsername === "string" && partnerUsername.trim()) {
+    const resolved = await resolvePartner(partnerUsername, user.id);
+    if ("error" in resolved) return NextResponse.json({ error: resolved.error }, { status: 400 });
+    partner = resolved;
   }
 
   const plan = profile.is_pro ? LIMITS.pro : LIMITS.free;
@@ -84,6 +94,7 @@ export async function POST(request: Request) {
     .from("apps")
     .insert({
       developer_id: user.id,
+      ...(partner ? { partner_id: partner.id } : {}),
       name,
       short_description: shortDescription ?? "",
       description_html: sanitizeUserHtml(descriptionHtml ?? ""),
@@ -121,7 +132,17 @@ export async function POST(request: Request) {
 
   // מוניטין על ההעלאה ניתן רק באישור הצוות (app/api/admin/review) - לא כאן. מנהל שמעלה
   // מאושר מיד, ולכן מקבל אותו כבר עכשיו.
-  if (initialStatus === "approved") await awardUploadPointsOnce(app.id, user.id);
+  if (initialStatus === "approved") await awardUploadPointsOnce(app.id, user.id, partner?.id);
+
+  // השותף מקבל התראה שצורף כשותף לאפליקציה.
+  if (partner) {
+    notifyUsers([partner.id], {
+      kind: "app_partner",
+      title: `${profile.username} צירף אותך כשותף באפליקציה "${name}"`,
+      body: "המוניטין של האפליקציה מתחלק ביניכם שווה בשווה, ושניכם יכולים לערוך אותה ולהעלות גרסאות מהפרופיל (אזור מפתח).",
+      url: `/apps/${app.id}`
+    }).catch(() => {});
+  }
 
   // אם הקובץ חרג מהמכסה הרגילה - "שורפים" הרשאה אחת (קודם קרדיט הפניה, ואז הרשאת אדמין).
   await consumeOversizeGrant(profile, fileSize, plan.maxFileMb);
@@ -133,6 +154,7 @@ export async function POST(request: Request) {
     revalidatePath(`/apps/${app.id}`);
     revalidatePath("/users");
     revalidatePath(`/users/${user.id}`);
+    if (partner) revalidatePath(`/users/${partner.id}`);
     try {
       await notifyForApprovedApp(app.id);
     } catch {

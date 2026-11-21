@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requireProfile } from "@/lib/auth-helpers";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { addPoints } from "@/lib/points";
+import { holdersOf, isAppHolder, likeRecipient } from "@/lib/partners";
 import { canLike, LIKE_UNLOCK_THRESHOLD } from "@/lib/engagement-eligibility";
 
 // GET: מספר הלייקים על האפליקציה, והאם המשתמש המחובר (אם יש) כבר סימן לייק.
@@ -33,18 +34,24 @@ export async function POST(_request: Request, { params }: { params: { id: string
   const { user } = result;
 
   const admin = createAdminSupabase();
-  const { data: app } = await admin.from("apps").select("id, developer_id").eq("id", params.id).single();
+  const { data: app } = await admin.from("apps").select("id, developer_id, partner_id").eq("id", params.id).single();
   if (!app) return NextResponse.json({ error: "האפליקציה לא נמצאה" }, { status: 404 });
-  if (app.developer_id === user.id) {
+  if (isAppHolder(app, user.id)) {
     return NextResponse.json({ error: "לא ניתן לתת לייק לאפליקציה שלך" }, { status: 400 });
   }
 
-  const { data: existing } = await admin
+  // לייק הוא נקודה אחת: בשיתופית הוא נזקף לאחד השותפים (likeRecipient), ונרשם ב-credited_to
+  // כדי שביטול הלייק יוריד את הנקודה דווקא ממי שקיבל אותה. לייק ישן בלי credited_to - לבעלים.
+  const { data: existingRow, error: existingErr } = await admin
     .from("app_likes")
-    .select("id")
+    .select("id, credited_to")
     .eq("app_id", params.id)
     .eq("user_id", user.id)
     .maybeSingle();
+  // לפני מיגרציה 0084 העמודה credited_to לא קיימת - שליפה בלעדיה.
+  const existing = existingErr
+    ? (await admin.from("app_likes").select("id").eq("app_id", params.id).eq("user_id", user.id).maybeSingle()).data
+    : existingRow;
 
   if (existing) {
     // תוקן: delete-by-id מצליח "בשקט" גם אם השורה כבר נמחקה - לחיצה כפולה/כפל-שליחה היתה
@@ -53,7 +60,7 @@ export async function POST(_request: Request, { params }: { params: { id: string
     // רק מי ש"ניצח" ומחק בפועל מוריד נקודה.
     const { data: deleted } = await admin.from("app_likes").delete().eq("id", existing.id).select("id");
     if (deleted && deleted.length > 0) {
-      await addPoints(app.developer_id, -1);
+      await addPoints(((existing as any).credited_to as string | null) ?? app.developer_id, -1);
     }
     revalidatePath(`/apps/${params.id}`);
     return NextResponse.json({ ok: true, liked: false });
@@ -67,9 +74,14 @@ export async function POST(_request: Request, { params }: { params: { id: string
     );
   }
 
-  const { error } = await admin.from("app_likes").insert({ app_id: params.id, user_id: user.id });
+  const recipient = likeRecipient(holdersOf(app), user.id) ?? app.developer_id;
+  let { error } = await admin.from("app_likes").insert({ app_id: params.id, user_id: user.id, credited_to: recipient });
+  // לפני מיגרציה 0084 אין עמודת credited_to - שומרים כמו קודם (הלייק נזקף לבעלים).
+  if (error && /credited_to/.test(error.message)) {
+    ({ error } = await admin.from("app_likes").insert({ app_id: params.id, user_id: user.id }));
+  }
   if (error) return NextResponse.json({ error: `שגיאה בשמירת הלייק: ${error.message}` }, { status: 500 });
-  await addPoints(app.developer_id, 1);
+  await addPoints(recipient, 1);
 
   revalidatePath(`/apps/${params.id}`);
   return NextResponse.json({ ok: true, liked: true });

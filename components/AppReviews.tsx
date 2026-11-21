@@ -47,6 +47,7 @@ export default function AppReviews({ appId, viewerIsStaff = false }: { appId: st
   const [loading, setLoading] = useState(true);
   // בעל האפליקציה - יכול לענות לתגובות (תשובת מפתח מוצגת מתחת לתגובה)
   const [developerId, setDeveloperId] = useState<string | null>(null);
+  const [partnerId, setPartnerId] = useState<string | null>(null);
   const [replyingId, setReplyingId] = useState<string | null>(null);
   const [replyText, setReplyText] = useState("");
 
@@ -58,6 +59,7 @@ export default function AppReviews({ appId, viewerIsStaff = false }: { appId: st
     setAvgRating(json.avgRating ?? 0);
     setCount(json.count ?? 0);
     setDeveloperId(json.developerId ?? null);
+    setPartnerId(json.partnerId ?? null);
     setLoading(false);
   }
 
@@ -103,7 +105,8 @@ export default function AppReviews({ appId, viewerIsStaff = false }: { appId: st
     await load();
   }
 
-  const isOwner = !!userId && userId === developerId;
+  // הבעלים והשותף (באפליקציה שיתופית) יכולים שניהם לענות לתגובות.
+  const isOwner = !!userId && (userId === developerId || userId === partnerId);
 
   async function saveReply(reviewId: string, reply: string) {
     setBusy(true);

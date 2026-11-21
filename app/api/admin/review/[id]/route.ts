@@ -44,7 +44,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   // העלאה פרטית שאושרה - רק עכשיו המפתח מקבל את מוניטין ההעלאה (פעם אחת לכל אפליקציה).
   // אפליקציה ציבורית מקבלת את המוניטין שלה באישור ההצעה (app/api/suggestions/[id]).
   if (action === "approve" && app.source !== "public_suggestion") {
-    await awardUploadPointsOnce(params.id, app.developer_id).catch(() => {});
+    await awardUploadPointsOnce(params.id, app.developer_id, app.partner_id).catch(() => {});
   }
 
   // אפליקציה שאושרה (חדשה או גרסה חדשה) - שולחים התראות למנויים.
@@ -79,6 +79,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   revalidatePath(`/apps/${params.id}`);
   revalidatePath("/users");
   revalidatePath(`/users/${app.developer_id}`);
+  if (app.partner_id) revalidatePath(`/users/${app.partner_id}`);
 
   return NextResponse.json({ ok: true });
 }

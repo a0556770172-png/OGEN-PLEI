@@ -65,13 +65,17 @@ export async function getPublicUsersPage(opts: {
 
   const appsCountByDev = new Map<string, number>();
   if (rows.length) {
-    const { data: appsData } = await admin
-      .from("apps")
-      .select("developer_id")
-      .in("developer_id", rows.map((r) => r.id))
-      .neq("status", "archived");
+    const ids = rows.map((r) => r.id);
+    // אפליקציה שיתופית נספרת לשני השותפים.
+    const [{ data: appsData }, { data: partnerApps }] = await Promise.all([
+      admin.from("apps").select("developer_id").in("developer_id", ids).neq("status", "archived"),
+      admin.from("apps").select("partner_id").in("partner_id", ids).neq("status", "archived")
+    ]);
     for (const row of appsData ?? []) {
       appsCountByDev.set(row.developer_id, (appsCountByDev.get(row.developer_id) ?? 0) + 1);
+    }
+    for (const row of partnerApps ?? []) {
+      if (row.partner_id) appsCountByDev.set(row.partner_id, (appsCountByDev.get(row.partner_id) ?? 0) + 1);
     }
   }
 
@@ -118,12 +122,14 @@ export async function getPublicUsersList(): Promise<PublicUserSummary[]> {
       .range(from, to)
   );
 
-  const appsData = await fetchAllRows<{ developer_id: string }>((from, to) =>
-    admin.from("apps").select("developer_id").neq("status", "archived").order("id").range(from, to)
+  const appsData = await fetchAllRows<{ developer_id: string; partner_id: string | null }>((from, to) =>
+    admin.from("apps").select("developer_id, partner_id").neq("status", "archived").order("id").range(from, to)
   );
   const appsCountByDev = new Map<string, number>();
   for (const row of appsData) {
     appsCountByDev.set(row.developer_id, (appsCountByDev.get(row.developer_id) ?? 0) + 1);
+    // אפליקציה שיתופית נספרת גם לשותף.
+    if (row.partner_id) appsCountByDev.set(row.partner_id, (appsCountByDev.get(row.partner_id) ?? 0) + 1);
   }
 
   return Promise.all(
@@ -150,8 +156,8 @@ export async function getPublicUserDetail(id: string): Promise<PublicUserDetail 
 
   const { data: appsData } = await admin
     .from("apps")
-    .select("*")
-    .eq("developer_id", id)
+    .select("*, developer:profiles!apps_developer_id_fkey(username), partner:profiles!apps_partner_id_fkey(username)")
+    .or(`developer_id.eq.${id},partner_id.eq.${id}`)
     .eq("status", "approved")
     .order("created_at", { ascending: false });
 

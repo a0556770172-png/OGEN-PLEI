@@ -3,8 +3,9 @@ import { revalidatePath } from "next/cache";
 import { requireProfile, isStaff } from "@/lib/auth-helpers";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { deleteObject, BUCKETS } from "@/lib/r2";
-import { LIMITS } from "@/lib/constants";
-import { consumeOversizeGrant } from "@/lib/uploadQuota";
+import { consumeOversizeGrant, quotaProfileFor } from "@/lib/uploadQuota";
+import { isAppHolder, holdersOf } from "@/lib/partners";
+import { notifyUsers } from "@/lib/notifications";
 import { notifyForApprovedApp } from "@/lib/notifications";
 import { platformOverrideFor } from "@/lib/fileKind";
 import { createVersionProposal } from "@/lib/versionProposals";
@@ -25,7 +26,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
   if (!app) return NextResponse.json({ error: "האפליקציה לא נמצאה" }, { status: 404 });
 
   const staff = isStaff(profile);
-  const isOwner = app.developer_id === user.id;
+  const isOwner = isAppHolder(app, user.id);
   if (!isOwner && !staff) {
     return NextResponse.json({ error: "אין הרשאה לאפליקציה זו" }, { status: 403 });
   }
@@ -45,18 +46,27 @@ export async function POST(request: Request, { params }: { params: { id: string 
 
   const previousFileKey = app.file_key as string;
 
+  // אפליקציה שיתופית: כל שותף יכול להעלות גרסה בלי אישור של השני. הגרסה נרשמת על השותפות של
+  // שניהם, והשותף השני מקבל התראה (לידיעה בלבד) על מה שהועלה בשם השותפות.
+  const informOtherPartner = () => {
+    if (!app.partner_id || !isOwner) return;
+    const others = holdersOf(app).filter((id) => id !== user.id);
+    notifyUsers(others, {
+      kind: "app_partner",
+      title: `${profile.username} העלה גרסה חדשה של "${app.name}" בשם השותפות שלכם`,
+      body: `גרסה ${version?.trim() || app.version} נשלחה לבדיקת הצוות. אין צורך באישור שלך.`,
+      url: `/apps/${app.id}`
+    }).catch(() => {});
+  };
+
   // מנהל בפועל שמעדכן גרסה לא צריך שהאפליקציה תחזור לתור בדיקה - כמו בהעלאה ראשונית.
   // כל שאר המקרים (מפתח רגיל, וגם צוות פיקוח שאינו מנהל) - חוזרים לתור בדיקה כרגיל.
   const isAdminUpload = profile.role === "admin";
   const platformOverride = platformOverrideFor(String(fileName), zipTarget);
 
-  // מכסת הגודל וההרשאות נגזרות מבעל האפליקציה, לא מהעורך (למקרה שצוות עורך של מישהו אחר).
-  let quotaProfile: any = profile;
-  if (!isOwner) {
-    const { data: owner } = await admin.from("profiles").select("*").eq("id", app.developer_id).single();
-    if (owner) quotaProfile = owner;
-  }
-  const plan = quotaProfile.is_pro ? LIMITS.pro : LIMITS.free;
+  // מכסת הגודל וההרשאות: של מי שמעלה אם הוא הבעלים/השותף, אחרת של בעל האפליקציה (או של הצוות
+  // עצמו אם התקרה שלו גבוהה יותר) - אותה בחירה בדיוק כמו ב-version-upload-init.
+  const { profile: quotaProfile, baseMaxMb } = await quotaProfileFor(app, profile);
 
   if (app.status === "approved" && !isAdminUpload) {
     try {
@@ -80,7 +90,8 @@ export async function POST(request: Request, { params }: { params: { id: string 
     } catch (e: any) {
       return NextResponse.json({ error: e?.message || "שגיאה בשמירת הגרסה החדשה" }, { status: 500 });
     }
-    await consumeOversizeGrant(quotaProfile, Number(fileSize), plan.maxFileMb);
+    await consumeOversizeGrant(quotaProfile, Number(fileSize), baseMaxMb);
+    informOtherPartner();
     return NextResponse.json({ ok: true, pendingProposal: true });
   }
 
@@ -106,7 +117,9 @@ export async function POST(request: Request, { params }: { params: { id: string 
   }
 
   // אם הקובץ החדש חרג מהמכסה הרגילה - "שורפים" הרשאה אחת (קודם קרדיט הפניה, ואז הרשאת אדמין).
-  await consumeOversizeGrant(quotaProfile, Number(fileSize), plan.maxFileMb);
+  await consumeOversizeGrant(quotaProfile, Number(fileSize), baseMaxMb);
+
+  informOtherPartner();
 
   // מנקים את קובץ הגרסה הקודמת מהאחסון כדי לא לצבור קבצים מיותרים (לא קריטי אם נכשל)
   if (previousFileKey && previousFileKey !== fileKey) {
@@ -127,6 +140,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
   revalidatePath(`/apps/${app.id}`);
   revalidatePath("/users");
   revalidatePath(`/users/${app.developer_id}`);
+  if (app.partner_id) revalidatePath(`/users/${app.partner_id}`);
 
   return NextResponse.json({ ok: true });
 }

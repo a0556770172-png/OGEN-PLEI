@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { requireProfile, isStaff } from "@/lib/auth-helpers";
 import { createAdminSupabase } from "@/lib/supabase/admin";
+import { isAppHolder } from "@/lib/partners";
 
 const MAX_FREE_PAUSE_DAYS = 3;
 
@@ -16,7 +17,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   const { data: app } = await admin.from("apps").select("*").eq("id", params.id).single();
   if (!app) return NextResponse.json({ error: "האפליקציה לא נמצאה" }, { status: 404 });
 
-  const isOwner = app.developer_id === user.id;
+  const isOwner = isAppHolder(app, user.id);
   if (!isOwner && !isStaff(profile)) {
     return NextResponse.json({ error: "אין הרשאה לאפליקציה זו" }, { status: 403 });
   }

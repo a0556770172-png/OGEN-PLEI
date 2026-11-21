@@ -26,6 +26,8 @@ type Proposal = {
     file_name: string;
     file_size_bytes: number;
     developer_id: string;
+    partner_id?: string | null;
+    partner?: { username: string } | null;
     developer?: { username: string } | null;
   } | null;
 };
@@ -138,6 +140,11 @@ export default function VersionProposalsQueue() {
                 )}
                 <div className="mt-2 flex flex-wrap gap-3 text-xs text-gray-500">
                   <span className="inline-flex items-center gap-1"><User className="h-3.5 w-3.5" /> הועלה ע"י {p.uploader?.username ?? "?"}</span>
+                  {p.app?.partner_id && p.app.partner?.username && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 font-bold text-accent" title="באפליקציה שיתופית כל שותף יכול להעלות גרסה בלי אישור השני - הגרסה נרשמת על שניהם">
+                      בשם השותפות של {p.app.developer?.username} ו-{p.app.partner.username}
+                    </span>
+                  )}
                   <span className="inline-flex items-center gap-1"><HardDrive className="h-3.5 w-3.5" /> {p.file_name} · {formatFileSize(p.file_size_bytes)}</span>
                 </div>
                 {ownerChanges && (

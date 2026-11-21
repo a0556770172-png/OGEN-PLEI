@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireProfile, isStaff } from "@/lib/auth-helpers";
 import { createAdminSupabase } from "@/lib/supabase/admin";
+import { isAppHolder } from "@/lib/partners";
 
 export const dynamic = "force-dynamic";
 
@@ -18,11 +19,11 @@ export async function GET(request: Request) {
   const admin = createAdminSupabase();
   const { data: app } = await admin
     .from("apps")
-    .select("id, name, version, status, developer_id, downloads_count, created_at, published_at, last_updated_at")
+    .select("id, name, version, status, developer_id, partner_id, downloads_count, created_at, published_at, last_updated_at")
     .eq("id", appId)
     .single();
   if (!app) return NextResponse.json({ error: "האפליקציה לא נמצאה" }, { status: 404 });
-  if (app.developer_id !== user.id && !isStaff(profile)) {
+  if (!isAppHolder(app, user.id) && !isStaff(profile)) {
     return NextResponse.json({ error: "אין הרשאה לאפליקציה הזו" }, { status: 403 });
   }
 

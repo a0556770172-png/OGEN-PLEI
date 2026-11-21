@@ -205,7 +205,7 @@ export default function ReviewQueue({
                 <p className="mt-1.5 text-xs text-gold">הערת צוות למפתח: {app.admin_note}</p>
               )}
               <div className="mt-2 flex flex-wrap gap-3 text-xs text-gray-500">
-                <span className="inline-flex items-center gap-1"><User className="h-3.5 w-3.5" /> {app.developer?.username}</span>
+                <span className="inline-flex items-center gap-1"><User className="h-3.5 w-3.5" /> {app.developer?.username}{app.partner?.username ? ` ו-${app.partner.username} (שיתופית)` : ""}</span>
                 <span className="inline-flex items-center gap-1"><HardDrive className="h-3.5 w-3.5" /> {formatFileSize(app.file_size_bytes)}</span>
                 <span>גרסה {app.version}</span>
               </div>

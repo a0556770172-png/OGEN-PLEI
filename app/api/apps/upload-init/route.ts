@@ -6,6 +6,7 @@ import { LIMITS } from "@/lib/constants";
 import { effectiveMaxUploadMb } from "@/lib/uploadQuota";
 import { isImagesBanned, IMAGES_BANNED_MESSAGE } from "@/lib/imageBan";
 import { validateVideoRequest, isValidVideoKey } from "@/lib/media";
+import { resolvePartner } from "@/lib/partners";
 
 function sanitize(name: string) {
   return name.replace(/[^a-zA-Z0-9.\-_]/g, "_").slice(-80);
@@ -21,14 +22,21 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json();
-  const { fileName, fileSize, contentType, iconFileName, iconContentType, screenshots, video } = body as {
+  const { fileName, fileSize, contentType, iconFileName, iconContentType, screenshots, video, partnerUsername } = body as {
     fileName: string; fileSize: number; contentType: string; iconFileName?: string; iconContentType?: string;
+    partnerUsername?: string;
     screenshots?: { fileName: string; contentType: string }[];
     video?: { fileName: string; contentType: string; fileSize: number };
   };
 
   if (!fileName || !fileSize || !contentType) {
     return NextResponse.json({ error: "חסרים פרטי קובץ" }, { status: 400 });
+  }
+
+  // העלאה שיתופית: בודקים את השותף כבר עכשיו, כדי שהמשתמש לא יחכה להעלאת קובץ גדול סתם.
+  if (typeof partnerUsername === "string" && partnerUsername.trim()) {
+    const partner = await resolvePartner(partnerUsername, user.id);
+    if ("error" in partner) return NextResponse.json({ error: partner.error }, { status: 400 });
   }
 
   if (video) {

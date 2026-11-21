@@ -197,7 +197,7 @@ export default function AdminDashboardClient({
       {tab === "duplicates" && <DuplicatesQueue />}
       {tab === "community" && <CommunityReviewQueue />}
       {tab === "reports" && <AppReportsQueue />}
-      {tab === "sizeOverrides" && <SizeOverridePanel profiles={profiles} isAdmin={true} />}
+      {tab === "sizeOverrides" && <SizeOverridePanel profiles={profiles} isAdmin={true} selfId={currentProfile.id} />}
       {tab === "banAppeals" && <BanAppealsPanel appeals={banAppeals} />}
       {tab === "referrals" && <ReferralsPanel events={referralEvents} />}
       {tab === "siteReviews" && <SiteReviewsPanel reviews={siteReviews} />}

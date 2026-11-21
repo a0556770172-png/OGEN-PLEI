@@ -1,5 +1,6 @@
 import { createAdminSupabase } from "./supabase/admin";
 import { sendPushToUser } from "./push";
+import { appDeveloperLabel, holdersOf } from "./partners";
 
 export type SubType =
   | "developer"
@@ -38,14 +39,15 @@ export async function notifyForApprovedApp(appId: string): Promise<void> {
   const admin = createAdminSupabase();
   const { data: app } = await admin
     .from("apps")
-    .select("*, developer:profiles!apps_developer_id_fkey(username)")
+    .select("*, developer:profiles!apps_developer_id_fkey(username), partner:profiles!apps_partner_id_fkey(username)")
     .eq("id", appId)
     .single();
   if (!app) return;
 
   const isUpdate = !!app.was_published;
   const isPublic = app.source === "public_suggestion";
-  const devName = (app as any).developer?.username ?? "מפתח";
+  const devName = appDeveloperLabel(app as any);
+  const holderIds: string[] = holdersOf(app as any);
 
   // פרסום ראשון, או גרסה חדשה שעוד לא פורסמה - האפליקציה עולה לראש החנות (published_at,
   // ראו lib/apps-data.ts). אישור חוזר של אותה גרסה בדיוק לא מקפיץ אותה שוב.
@@ -63,7 +65,8 @@ export async function notifyForApprovedApp(appId: string): Promise<void> {
   }
 
   const conditions: { type: SubType; target: string }[] = [
-    { type: "developer", target: app.developer_id },
+    // מנויים על המפתח - על כל אחד מהשותפים (באפליקציה שיתופית).
+    ...holderIds.map((id) => ({ type: "developer" as SubType, target: id })),
     { type: "category", target: app.category },
     { type: "all_new", target: "" }
   ];
@@ -81,7 +84,7 @@ export async function notifyForApprovedApp(appId: string): Promise<void> {
     ),
     // עוקבים חברתיים של המפתח (user_follows) - מקבלים התראה על אפליקציה חדשה שלו (לא על עדכון).
     !isUpdate
-      ? admin.from("user_follows").select("follower_id").eq("following_id", app.developer_id)
+      ? admin.from("user_follows").select("follower_id").in("following_id", holderIds)
       : Promise.resolve({ data: null })
   ]);
   const userIds: string[] = [];
@@ -91,7 +94,7 @@ export async function notifyForApprovedApp(appId: string): Promise<void> {
   for (const r of followers.data ?? []) userIds.push(r.follower_id);
 
   // לא מתריעים למפתח על האפליקציה של עצמו.
-  const targets = [...new Set(userIds)].filter((id) => id !== app.developer_id);
+  const targets = [...new Set(userIds)].filter((id) => !holderIds.includes(id));
   if (targets.length === 0) return;
 
   const title = isUpdate
@@ -111,10 +114,11 @@ export async function notifyForApprovedApp(appId: string): Promise<void> {
 // נקרא כשמתפרסמת תגובת טקסט חדשה (לא רק דירוג בכוכבים) על אפליקציה - מתריע למפתח שהעלה אותה.
 export async function notifyForAppComment(appId: string, reviewerUsername: string, comment: string): Promise<void> {
   const admin = createAdminSupabase();
-  const { data: app } = await admin.from("apps").select("id, name, developer_id").eq("id", appId).maybeSingle();
+  const { data: app } = await admin.from("apps").select("id, name, developer_id, partner_id").eq("id", appId).maybeSingle();
   if (!app || !app.developer_id) return;
 
-  await deliver([app.developer_id], {
+  // באפליקציה שיתופית - שני השותפים מקבלים את ההתראה.
+  await deliver(holdersOf(app), {
     kind: "app_comment",
     title: `${reviewerUsername} הגיב/ה על ${app.name}`,
     body: comment.slice(0, 100),

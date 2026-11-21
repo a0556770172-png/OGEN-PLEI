@@ -103,7 +103,10 @@ export async function approveVersionProposal(proposalId: string, reviewerId: str
   if (proposal.category) patch.category = proposal.category;
   if (proposal.min_android_version) patch.min_android_version = proposal.min_android_version;
   if (proposal.offline_support) patch.offline_support = proposal.offline_support;
-  if (transfersOwnership) patch.developer_id = proposal.uploader_id;
+  if (transfersOwnership) {
+    patch.developer_id = proposal.uploader_id;
+    patch.partner_id = null; // הבעלות עוברת למעלה הגרסה - בלי שותף קודם
+  }
 
   const { error } = await admin.from("apps").update(patch).eq("id", app.id);
   if (error) return { error: `שגיאה בעדכון האפליקציה: ${error.message}` };
@@ -144,6 +147,19 @@ export async function approveVersionProposal(proposalId: string, reviewerId: str
         : `גרסה ${proposal.version} פורסמה בחנות.`,
       url: `/apps/${app.id}`
     });
+  }
+  // באפליקציה שיתופית הגרסה נרשמת על השותפות של שניהם - גם השותף השני מקבל עדכון.
+  if (!transfersOwnership && app.partner_id) {
+    const otherId = app.developer_id === proposal.uploader_id ? app.partner_id : app.developer_id;
+    if (otherId && otherId !== proposal.uploader_id && otherId !== reviewerId) {
+      notifs.push({
+        user_id: otherId,
+        kind: "app_version_approved",
+        title: `הגרסה החדשה של "${appName}" אושרה`,
+        body: `גרסה ${proposal.version} (שהועלתה ע"י ${uploader?.username ?? "השותף"} בשם השותפות שלכם) פורסמה בחנות.`,
+        url: `/apps/${app.id}`
+      });
+    }
   }
   if (transfersOwnership) {
     notifs.push({

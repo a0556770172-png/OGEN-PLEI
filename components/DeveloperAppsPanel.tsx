@@ -180,6 +180,14 @@ export default function DeveloperAppsPanel({
                         העלאה פרטית
                       </span>
                     )}
+                    {app.partner_id && (
+                      <span
+                        className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-bold text-accent"
+                        title="אפליקציה שיתופית - המוניטין מתחלק שווה בשווה, ושני השותפים יכולים לערוך אותה"
+                      >
+                        <Users className="h-3 w-3" /> שיתופית: {app.developer?.username} ו-{app.partner?.username}
+                      </span>
+                    )}
                   </div>
                   <p className="truncate text-sm text-gray-500">{app.short_description}</p>
                   {app.status === "rejected" && app.review_note && (

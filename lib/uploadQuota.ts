@@ -1,5 +1,6 @@
 import { createAdminSupabase } from "./supabase/admin";
-import { REFERRAL } from "./constants";
+import { REFERRAL, LIMITS } from "./constants";
+import { isAppHolder, type AppHolders } from "./partners";
 import type { Profile } from "@/types/database";
 
 type QuotaProfile = Pick<Profile, "id" | "size_override_mb" | "referral_size_override_credits">;
@@ -15,6 +16,23 @@ export function effectiveMaxUploadMb(profile: QuotaProfile, baseMaxMb: number): 
       ? REFERRAL.sizeOverrideMb
       : 0;
   return Math.max(baseMaxMb, adminOverride, referralOverride);
+}
+
+// על פרופיל של מי נגזרת מכסת הגודל בהעלאת גרסה חדשה לאפליקציה קיימת:
+//   * הבעלים או השותף של האפליקציה - על הפרופיל של מי שמעלה (כמו בהעלאה רגילה).
+//   * צוות שעורך אפליקציה של מישהו אחר - על הפרופיל של בעל האפליקציה, אלא אם לצוות עצמו
+//     יש תקרה גבוהה יותר (למשל הרשאת חריגה של עד 1GB שנתן לעצמו) - אז משתמשים בה.
+export async function quotaProfileFor<T extends QuotaProfile & { is_pro: boolean }>(app: AppHolders, actor: T): Promise<{ profile: T; baseMaxMb: number }> {
+  const baseFor = (p: { is_pro: boolean }) => (p.is_pro ? LIMITS.pro : LIMITS.free).maxFileMb;
+  if (isAppHolder(app, actor.id)) return { profile: actor, baseMaxMb: baseFor(actor) };
+  const admin = createAdminSupabase();
+  const { data: owner } = await admin.from("profiles").select("*").eq("id", app.developer_id).single();
+  if (!owner) return { profile: actor, baseMaxMb: baseFor(actor) };
+  const ownerMax = effectiveMaxUploadMb(owner as any, baseFor(owner as any));
+  const actorMax = effectiveMaxUploadMb(actor, baseFor(actor));
+  return actorMax > ownerMax
+    ? { profile: actor, baseMaxMb: baseFor(actor) }
+    : { profile: owner as unknown as T, baseMaxMb: baseFor(owner as any) };
 }
 
 // נקרא אחרי העלאה מוצלחת. אם הקובץ חרג מהמכסה הרגילה - "שורף" הרשאה אחת:

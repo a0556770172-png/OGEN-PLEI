@@ -7,7 +7,7 @@ export async function getUploadedAppsCount(userId: string): Promise<number> {
   const { count } = await admin
     .from("apps")
     .select("id", { count: "exact", head: true })
-    .eq("developer_id", userId)
+    .or(`developer_id.eq.${userId},partner_id.eq.${userId}`)
     .neq("status", "archived");
   return count ?? 0;
 }

@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { requireProfile, isStaff } from "@/lib/auth-helpers";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { createUploadUrl, BUCKETS } from "@/lib/r2";
-import { LIMITS } from "@/lib/constants";
-import { effectiveMaxUploadMb } from "@/lib/uploadQuota";
+import { effectiveMaxUploadMb, quotaProfileFor } from "@/lib/uploadQuota";
+import { isAppHolder } from "@/lib/partners";
 
 function sanitize(name: string) {
   return name.replace(/[^a-zA-Z0-9.\-_]/g, "_").slice(-80);
@@ -21,7 +21,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
   if (!app) return NextResponse.json({ error: "האפליקציה לא נמצאה" }, { status: 404 });
 
   const staff = isStaff(profile);
-  const isOwner = app.developer_id === user.id;
+  const isOwner = isAppHolder(app, user.id);
   // מפתח מעדכן גרסה לאפליקציה שלו, או צוות (מנהל/פיקוח) מעדכן של כל אחד.
   if (!isOwner && !staff) {
     return NextResponse.json({ error: "אין הרשאה לאפליקציה זו" }, { status: 403 });
@@ -36,15 +36,11 @@ export async function POST(request: Request, { params }: { params: { id: string 
     return NextResponse.json({ error: "חסרים פרטי קובץ" }, { status: 400 });
   }
 
-  // מכסת הגודל נגזרת מהתוכנית של בעל האפליקציה - לא של העורך (למקרה שצוות עורך של מישהו אחר).
-  let quotaProfile: any = profile;
-  if (!isOwner) {
-    const { data: owner } = await admin.from("profiles").select("*").eq("id", app.developer_id).single();
-    if (owner) quotaProfile = owner;
-  }
-  const plan = quotaProfile.is_pro ? LIMITS.pro : LIMITS.free;
+  // מכסת הגודל: של מי שמעלה אם הוא הבעלים/השותף, ואם צוות עורך של מישהו אחר - של בעל האפליקציה
+  // (או של הצוות עצמו, אם התקרה שלו גבוהה יותר - למשל הרשאת חריגה של עד 1GB שנתן לעצמו).
+  const { profile: quotaProfile, baseMaxMb } = await quotaProfileFor(app, profile);
   // תקרה אפקטיבית - כוללת הרשאת גודל חד-פעמית שאדמין נתן וקרדיט חריגת 150MB מהפניות.
-  const effectiveMaxMb = effectiveMaxUploadMb(quotaProfile, plan.maxFileMb);
+  const effectiveMaxMb = effectiveMaxUploadMb(quotaProfile, baseMaxMb);
   const maxBytes = effectiveMaxMb * 1024 * 1024;
   if (fileSize > maxBytes) {
     return NextResponse.json({ error: `גודל הקובץ חורג מהמותר (מקסימום ${effectiveMaxMb}MB)` }, { status: 400 });

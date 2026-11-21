@@ -2,7 +2,7 @@ import { createAdminSupabase } from "./supabase/admin";
 
 export type AuditAction =
   | "ban_user" | "unban_user"
-  | "approve_app" | "reject_app" | "approve_app_version" | "reject_app_version" | "delete_app" | "change_app_category" | "change_app_platform"
+  | "approve_app" | "reject_app" | "approve_app_version" | "reject_app_version" | "delete_app" | "change_app_category" | "change_app_platform" | "change_app_offline"
   | "pin_app" | "unpin_app"
   | "approve_suggestion" | "reject_suggestion"
   | "approve_pro" | "reject_pro"

@@ -1,9 +1,10 @@
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
-import { ShieldAlert, ShieldCheck } from "lucide-react";
+import { ShieldAlert, ShieldCheck, Users } from "lucide-react";
 import { getCurrentProfile } from "@/lib/profile";
 import { isStaff } from "@/lib/auth-helpers";
 import { createAdminSupabase } from "@/lib/supabase/admin";
+import { isAppHolder } from "@/lib/partners";
 import EditAppForm from "@/components/EditAppForm";
 import { getCategoriesServer } from "@/lib/categories";
 import type { AppRow } from "@/types/database";
@@ -22,14 +23,16 @@ export default async function EditAppPage({ params }: { params: { id: string } }
   const admin = createAdminSupabase();
   const { data } = await admin
     .from("apps")
-    .select("*, developer:profiles!apps_developer_id_fkey(username, is_pro)")
+    .select("*, developer:profiles!apps_developer_id_fkey(username, is_pro), partner:profiles!apps_partner_id_fkey(username)")
     .eq("id", params.id)
     .single();
-  const app = data as (AppRow & { developer?: { username: string; is_pro: boolean } }) | null;
+  const app = data as (AppRow & { developer?: { username: string; is_pro: boolean }; partner?: { username: string } | null }) | null;
 
   if (!app) notFound();
 
-  const isOwner = app.developer_id === user.id;
+  // בעלים או שותף (באפליקציה שיתופית) - שניהם עורכים באותה מידה.
+  const isOwner = isAppHolder(app, user.id);
+  const iAmPartner = app.partner_id === user.id;
   if (!isOwner && !staff) redirect("/profile");
 
   // אפליקציה שמקורה בהצעה ציבורית שאושרה: מי שהציע אותה לא יכול לערוך, אבל צוות כן.
@@ -61,10 +64,23 @@ export default async function EditAppPage({ params }: { params: { id: string } }
       {!isOwner && staff && (
         <div className="mb-4 flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-sm text-primary-light">
           <ShieldCheck className="h-4 w-4 shrink-0" />
-          אתה עורך כצוות את פוסט הפרסום של <b className="mx-1 text-white">{app.developer?.username ?? "מפתח"}</b> — כל שינוי יישמר על שמו.
+          אתה עורך כצוות את פוסט הפרסום של <b className="mx-1 text-white">{app.developer?.username ?? "מפתח"}</b> — כל שינוי יישמר על שמו{app.partner?.username ? ` ושל השותף ${app.partner.username}` : ""}.
         </div>
       )}
-      <EditAppForm app={app} isPro={ownerIsPro} categories={categories} />
+      {app.partner_id && isOwner && (
+        <div className="mb-4 flex items-center gap-2 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm text-accent">
+          <Users className="h-4 w-4 shrink-0" />
+          אפליקציה שיתופית: <b className="mx-1 text-white">{app.developer?.username}</b> ו-<b className="mx-1 text-white">{app.partner?.username}</b>
+          - שניכם יכולים לערוך ולהעלות גרסאות, והמוניטין מתחלק ביניכם שווה בשווה.
+        </div>
+      )}
+      <EditAppForm
+        app={app}
+        isPro={ownerIsPro}
+        categories={categories}
+        isStaffUser={staff}
+        leavePartnerOf={iAmPartner ? (app.developer?.username ?? "הבעלים") : null}
+      />
     </div>
   );
 }

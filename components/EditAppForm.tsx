@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Save, UploadCloud, Loader2, AlertCircle, CheckCircle2, Image as ImageIcon, FileArchive } from "lucide-react";
+import { Save, UploadCloud, Loader2, AlertCircle, CheckCircle2, Image as ImageIcon, FileArchive, ShieldCheck, LogOut } from "lucide-react";
 import RichTextEditor from "@/components/RichTextEditor";
 import StatusBadge from "@/components/StatusBadge";
 import { LIMITS } from "@/lib/constants";
@@ -14,11 +14,17 @@ import ScreenshotsEditor from "./ScreenshotsEditor";
 export default function EditAppForm({
   app,
   isPro,
-  categories
+  categories,
+  isStaffUser = false,
+  leavePartnerOf = null
 }: {
   app: AppRow;
   isPro: boolean;
   categories: Category[];
+  // צוות (מנהל/פיקוח) - רואה כלים נוספים: אופליין/אונליין ו"מותאם נטפרי".
+  isStaffUser?: boolean;
+  // אם המשתמש הוא השותף באפליקציה שיתופית - שם הבעלים (מוצג בכפתור "עזיבת שותפות").
+  leavePartnerOf?: string | null;
 }) {
   const router = useRouter();
 
@@ -26,7 +32,11 @@ export default function EditAppForm({
   const [name, setName] = useState(app.name);
   const [shortDescription, setShortDescription] = useState(app.short_description);
   const [descriptionHtml, setDescriptionHtml] = useState(app.description_html);
-  const [category, setCategory] = useState(app.category);
+  // "מותאם נטפרי" הוא קטגוריה ייעודית שמחליפה את הרגילה - לצוות מוצג כתיבת סימון נפרד, ואת
+  // הקטגוריה הרגילה בוחרים מהרשימה (בלי "מותאם נטפרי" בתוכה).
+  const [netfree, setNetfree] = useState(app.category === "netfree");
+  const [category, setCategory] = useState(app.category === "netfree" ? "general" : app.category);
+  const [offlineSupport, setOfflineSupport] = useState<"offline" | "online" | "unknown">(app.offline_support ?? "unknown");
   const [icon, setIcon] = useState<File | null>(null);
   const [savingDetails, setSavingDetails] = useState(false);
   const [detailsMsg, setDetailsMsg] = useState("");
@@ -45,7 +55,9 @@ export default function EditAppForm({
           name,
           shortDescription,
           descriptionHtml,
-          category,
+          // לצוות: הקטגוריה נקבעת לפי סימון הנטפרי; לבעלים - כמו שהיה (הרשימה כוללת הכל)
+          category: isStaffUser ? (netfree ? "netfree" : category) : category,
+          ...(isStaffUser ? { offlineSupport } : {}),
           iconFileName: icon?.name,
           iconContentType: icon?.type
         })
@@ -120,6 +132,22 @@ export default function EditAppForm({
 
   const plan = isPro ? LIMITS.pro : LIMITS.free;
 
+  // --- עזיבת שותפות (רק לשותף באפליקציה שיתופית) ---
+  const [leaving, setLeaving] = useState(false);
+  async function leavePartnership() {
+    if (!window.confirm("לעזוב את השותפות? האפליקציה תישאר אצל הבעלים, והמוניטין החדש שלה יעבור אליו. המוניטין שכבר נצבר נשאר שלך.")) return;
+    setLeaving(true);
+    const res = await fetch(`/api/apps/${app.id}/partner`, { method: "DELETE" });
+    const json = await res.json().catch(() => ({}));
+    setLeaving(false);
+    if (!res.ok) {
+      setDetailsErr(json.error || "שגיאה בעזיבת השותפות");
+      return;
+    }
+    router.push("/profile");
+    router.refresh();
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -128,6 +156,17 @@ export default function EditAppForm({
           <StatusBadge status={app.status} />
         </div>
         <p className="text-sm text-gray-400">כאן אפשר לעדכן את פרטי הפרסום, או להעלות גרסה חדשה.</p>
+        {leavePartnerOf && (
+          <button
+            type="button"
+            onClick={leavePartnership}
+            disabled={leaving}
+            className="mt-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-red-400 hover:bg-red-500/10"
+          >
+            {leaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LogOut className="h-3.5 w-3.5" />}
+            עזיבת השותפות עם {leavePartnerOf}
+          </button>
+        )}
       </div>
 
       <motion.form
@@ -163,10 +202,47 @@ export default function EditAppForm({
         </div>
         <div>
           <label className="mb-1.5 block text-sm text-gray-400">קטגוריה</label>
-          <select value={category} onChange={(e) => setCategory(e.target.value)} className="input-field">
-            {categories.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+          <select
+            value={isStaffUser && netfree ? "netfree" : category}
+            onChange={(e) => setCategory(e.target.value)}
+            disabled={isStaffUser && netfree}
+            className="input-field disabled:opacity-50"
+          >
+            {(isStaffUser && netfree ? categories : isStaffUser ? categories.filter((c) => c.value !== "netfree") : categories).map((c) => (
+              <option key={c.value} value={c.value}>{c.label}</option>
+            ))}
           </select>
         </div>
+
+        {isStaffUser && (
+          <div className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
+            <p className="flex items-center gap-1.5 text-sm font-bold text-primary-light"><ShieldCheck className="h-4 w-4" /> כלי צוות</p>
+            <label className="flex cursor-pointer items-start gap-2.5 text-sm text-gray-300">
+              <input type="checkbox" checked={netfree} onChange={(e) => setNetfree(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-primary" />
+              <span>
+                מותאם נטפרי
+                <span className="mt-0.5 block text-xs text-gray-500">
+                  מסמן שהאפליקציה עברה עריכה להמעטת פרסומות ומתאימה לנטפרי (הקטגוריה "מותאם נטפרי" מחליפה את הרגילה). כשמורידים את הסימון - הקטגוריה חוזרת לזו שנבחרה בתפריט למעלה.
+                </span>
+              </span>
+            </label>
+            <div>
+              <p className="mb-1.5 text-sm text-gray-300">האם האפליקציה פועלת אופליין (בלי אינטרנט)?</p>
+              <div className="flex flex-col gap-1.5 sm:flex-row sm:gap-4">
+                {([
+                  ["offline", "אופליין"],
+                  ["online", "אונליין (חייבת אינטרנט)"],
+                  ["unknown", "לא ידוע"]
+                ] as const).map(([val, label]) => (
+                  <label key={val} className="flex cursor-pointer items-center gap-2 text-sm text-gray-300">
+                    <input type="radio" name="offlineSupport" checked={offlineSupport === val} onChange={() => setOfflineSupport(val)} className="h-4 w-4 shrink-0 accent-primary" />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
         <div>
           <label className="mb-1.5 flex items-center gap-1.5 text-sm text-gray-400"><ImageIcon className="h-4 w-4" /> החלפת אייקון (אופציונלי)</label>
           <input type="file" accept="image/*" onChange={(e) => setIcon(e.target.files?.[0] ?? null)} className="input-field file:ms-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-[#fff]" />

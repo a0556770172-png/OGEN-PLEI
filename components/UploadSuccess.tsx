@@ -8,7 +8,7 @@ const REDIRECT_SECONDS = 5;
 
 // מסך הצלחה אחרי העלאת אפליקציה (פרטית - dashboard/developer/upload, או הוספה ציבורית למאגר -
 // suggest-app): מבהיר שהאפליקציה הועלתה ונשלחה לבדיקה, וחוזר אוטומטית לדף הבית.
-export default function UploadSuccess({ kind, note }: { kind: "private" | "public" | "update"; note?: string }) {
+export default function UploadSuccess({ kind, note, partner }: { kind: "private" | "public" | "update"; note?: string; partner?: string }) {
   const router = useRouter();
   const [left, setLeft] = useState(REDIRECT_SECONDS);
 
@@ -46,6 +46,11 @@ export default function UploadSuccess({ kind, note }: { kind: "private" | "publi
           ? "הגרסה החדשה נשלחה לבדיקה של צוות הפיקוח. ברגע שתאושר היא תחליף את הגרסה הקיימת, האפליקציה תעבור לבעלותכם ותקבלו על כך התראה."
           : "היא נשלחה לבדיקה של צוות הפיקוח. ברגע שתאושר היא תתפרסם בחנות ותקבלו מוניטין."}
       </p>
+      {partner && (
+        <p className="max-w-md rounded-xl border border-accent/30 bg-accent/10 px-4 py-2.5 text-sm text-accent">
+          האפליקציה שיתופית עם <b className="text-white">{partner}</b> - המוניטין מתחלק ביניכם שווה בשווה, ושניכם יכולים לערוך אותה ולהעלות גרסאות.
+        </p>
+      )}
       {note && <p className="max-w-md text-xs text-gold">{note}</p>}
       <p className="text-xs text-gray-500">
         {left > 0 ? `חוזרים לדף הבית בעוד ${left} שניות...` : "חוזרים לדף הבית..."}

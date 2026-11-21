@@ -15,6 +15,13 @@ export async function deleteUserCompletely(targetId: string) {
     return { error: "לא ניתן למחוק חשבון מנהל בדרך זו", status: 400 as const };
   }
 
+  // אפליקציה שיתופית שהמשתמש הוא הבעלים שלה: השותף הופך לבעלים והאפליקציה נשארת באתר (לא נמחקת
+  // ולא נמחקים הקבצים שלה). שותף שנמחק פשוט מסיר את עצמו (partner_id -> null, מוגדר ב-DB).
+  const { data: shared } = await admin.from("apps").select("id, partner_id").eq("developer_id", targetId).not("partner_id", "is", null);
+  for (const a of shared ?? []) {
+    await admin.from("apps").update({ developer_id: a.partner_id, partner_id: null }).eq("id", a.id);
+  }
+
   const { data: userApps } = await admin.from("apps").select("file_key, icon_key").eq("developer_id", targetId);
   const { data: userSuggestions } = await admin.from("app_suggestions").select("file_key").eq("suggested_by", targetId);
 

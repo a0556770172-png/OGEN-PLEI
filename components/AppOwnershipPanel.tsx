@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeftRight, Search, Loader2, Globe, Lock, Download, ThumbsUp, AlertCircle, Check, X } from "lucide-react";
+import { ArrowLeftRight, Search, Loader2, Globe, Lock, Users, Download, ThumbsUp, AlertCircle, Check, X } from "lucide-react";
 
 type Source = "public_suggestion" | "developer_upload";
 type AppItem = {
@@ -12,21 +12,23 @@ type AppItem = {
   downloads: number;
   likes: number;
   owner: string;
+  partner: string | null;
   developerName: string | null;
 };
 type Preview = {
   appName: string;
   fromSource: Source;
   toSource: Source;
-  from: { username: string };
-  to: { username: string };
-  ownerChanges: boolean;
-  loggedPoints: number;
-  likePointsOut: number;
-  likePointsIn: number;
+  fromHolders: { username: string }[];
+  toHolders: { username: string }[];
+  holdersChange: boolean;
+  changes: { id: string; username: string; delta: number; logged: number; likes: number }[];
 };
+// סוג האפליקציה ביעד: ציבורית (נעולה לעריכה), פרטית רגילה (בעלים אחד), או פרטית שיתופית (שני שותפים).
+type Mode = "public" | "private" | "shared";
 
 const SOURCE_LABEL: Record<Source, string> = { public_suggestion: "ציבורית", developer_upload: "פרטית" };
+const names = (list: { username: string }[]) => list.map((u) => u.username).join(" ו-");
 
 // טאב "ציבורי ופרטי" (מנהל + צוות פיקוח): העברת אפליקציה ציבורית לבעלות פרטית של מפתח
 // ולהפך, כולל החלפת בעלים - והמוניטין שהאפליקציה צברה עובר איתה (ראו lib/appOwnership.ts).
@@ -35,8 +37,9 @@ export default function AppOwnershipPanel() {
   const [apps, setApps] = useState<AppItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [toSource, setToSource] = useState<Source>("developer_upload");
+  const [mode, setMode] = useState<Mode>("private");
   const [toUsername, setToUsername] = useState("");
+  const [toPartnerUsername, setToPartnerUsername] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -57,8 +60,9 @@ export default function AppOwnershipPanel() {
 
   function openFor(app: AppItem) {
     setOpenId(app.id);
-    setToSource(app.source === "public_suggestion" ? "developer_upload" : "public_suggestion");
+    setMode(app.source === "public_suggestion" ? "private" : "public");
     setToUsername("");
+    setToPartnerUsername(app.partner ?? "");
     setPreview(null);
     setError("");
     setDoneMsg("");
@@ -70,7 +74,13 @@ export default function AppOwnershipPanel() {
     const res = await fetch("/api/staff/app-ownership", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ appId, toSource, toUsername, confirm })
+      body: JSON.stringify({
+        appId,
+        toSource: mode === "public" ? "public_suggestion" : "developer_upload",
+        toUsername,
+        toPartnerUsername: mode === "shared" ? toPartnerUsername : "",
+        confirm
+      })
     });
     const json = await res.json().catch(() => ({}));
     setBusy(false);
@@ -97,8 +107,10 @@ export default function AppOwnershipPanel() {
         </h2>
         <p className="text-sm text-gray-400">
           העברת אפליקציה ציבורית לבעלות פרטית של מפתח (הוא יוכל לערוך אותה ולהעלות גרסאות), או הפיכת אפליקציה פרטית
-          לציבורית (נעולה לעריכה). אפשר גם להחליף את הבעלים. כשהבעלים מתחלף, כל המוניטין שהאפליקציה צברה עובר איתו -
-          הבונוס על ההעלאה, ההורדות והלייקים. לפני כל העברה מוצגת תצוגה מקדימה.
+          לציבורית (נעולה לעריכה). אפשר גם להחליף את הבעלים - למשל כשהועלתה בטעות או יש בעיית זכויות יוצרים -
+          ולהפוך אפליקציה לשיתופית (שני שותפים, המוניטין מתחלק ביניהם שווה בשווה) או להחזיר אותה לרגילה.
+          כשההרכב משתנה, כל המוניטין שהאפליקציה צברה עובר איתה - הבונוס על ההעלאה, ההורדות והלייקים.
+          לפני כל העברה מוצגת תצוגה מקדימה.
         </p>
       </div>
 
@@ -131,9 +143,15 @@ export default function AppOwnershipPanel() {
                       {a.source === "public_suggestion" ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
                       {SOURCE_LABEL[a.source]}
                     </span>
+                    {a.partner && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-bold text-accent">
+                        <Users className="h-3 w-3" /> שיתופית
+                      </span>
+                    )}
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-gray-500">
                     <span>בעלים: <b className="text-gray-300" data-no-translate>{a.owner}</b></span>
+                    {a.partner && <span>שותף: <b className="text-gray-300" data-no-translate>{a.partner}</b></span>}
                     {a.developerName && <span>מפתח מקורי: <span data-no-translate>{a.developerName}</span></span>}
                     <span className="inline-flex items-center gap-1"><Download className="h-3 w-3" /> {a.downloads}</span>
                     <span className="inline-flex items-center gap-1"><ThumbsUp className="h-3 w-3" /> {a.likes}</span>
@@ -150,30 +168,49 @@ export default function AppOwnershipPanel() {
               {openId === a.id && (
                 <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface2 p-4">
                   <div className="flex flex-wrap gap-2">
-                    {(["developer_upload", "public_suggestion"] as Source[]).map((s) => (
+                    {([
+                      ["private", "לפרטית רגילה", Lock],
+                      ["shared", "לפרטית שיתופית", Users],
+                      ["public", "לציבורית", Globe]
+                    ] as const).map(([m, label, Icon]) => (
                       <button
-                        key={s}
-                        onClick={() => { setToSource(s); setPreview(null); }}
+                        key={m}
+                        onClick={() => { setMode(m); setPreview(null); }}
                         className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold ${
-                          toSource === s ? "bg-primary text-[#fff]" : "bg-surface text-gray-400 hover:text-white"
+                          mode === m ? "bg-primary text-[#fff]" : "bg-surface text-gray-400 hover:text-white"
                         }`}
                       >
-                        {s === "public_suggestion" ? <Globe className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
-                        {s === "public_suggestion" ? "לציבורית" : "לפרטית"}
+                        <Icon className="h-3.5 w-3.5" /> {label}
                       </button>
                     ))}
                   </div>
-                  <div>
-                    <label className="mb-1 block text-xs text-gray-400">
-                      {toSource === "developer_upload" ? "למי תהיה שייכת (שם משתמש של מפתח)" : "למי הקרדיט (שם משתמש)"}
-                    </label>
-                    <input
-                      value={toUsername}
-                      onChange={(e) => { setToUsername(e.target.value); setPreview(null); }}
-                      placeholder={`ריק = נשאר אצל ${a.owner}`}
-                      className="input-field"
-                    />
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-xs text-gray-400">
+                        {mode === "public" ? "למי הקרדיט (שם משתמש)" : mode === "shared" ? "הבעלים (שם משתמש של מפתח)" : "למי תהיה שייכת (שם משתמש של מפתח)"}
+                      </label>
+                      <input
+                        value={toUsername}
+                        onChange={(e) => { setToUsername(e.target.value); setPreview(null); }}
+                        placeholder={`ריק = נשאר אצל ${a.owner}`}
+                        className="input-field"
+                      />
+                    </div>
+                    {mode === "shared" && (
+                      <div>
+                        <label className="mb-1 block text-xs text-gray-400">השותף (שם משתמש של מפתח)</label>
+                        <input
+                          value={toPartnerUsername}
+                          onChange={(e) => { setToPartnerUsername(e.target.value); setPreview(null); }}
+                          placeholder="חובה - שם המשתמש של השותף"
+                          className="input-field"
+                        />
+                      </div>
+                    )}
                   </div>
+                  {mode === "shared" && (
+                    <p className="text-xs text-gray-500">שני השותפים יכולים לערוך, להעלות גרסאות ולענות לתגובות, והמוניטין מתחלק ביניהם שווה בשווה.</p>
+                  )}
 
                   {error && (
                     <div className="flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400">
@@ -185,16 +222,20 @@ export default function AppOwnershipPanel() {
                     <div className="rounded-lg border border-gold/30 bg-gold/5 p-3 text-sm">
                       <p className="font-bold text-white">
                         {SOURCE_LABEL[preview.fromSource]} ← {SOURCE_LABEL[preview.toSource]}
-                        {preview.ownerChanges && <> · <span data-no-translate>{preview.from.username}</span> ← <span data-no-translate>{preview.to.username}</span></>}
+                        {preview.holdersChange && <> · <span data-no-translate>{names(preview.fromHolders)}</span> ← <span data-no-translate>{names(preview.toHolders)}</span></>}
+                        {preview.toHolders.length > 1 && <> · שיתופית</>}
                       </p>
-                      {preview.ownerChanges ? (
+                      {preview.changes.length > 0 ? (
                         <ul className="mt-1.5 list-disc ps-5 text-xs text-gray-300">
-                          <li><span data-no-translate>{preview.from.username}</span> יאבד {preview.loggedPoints + preview.likePointsOut} מוניטין</li>
-                          <li><span data-no-translate>{preview.to.username}</span> יקבל {preview.loggedPoints + preview.likePointsIn} מוניטין</li>
-                          <li className="text-gray-500">פירוט: העלאה והורדות {preview.loggedPoints}, לייקים {preview.likePointsOut}</li>
+                          {preview.changes.map((c) => (
+                            <li key={c.id}>
+                              <span data-no-translate>{c.username}</span> {c.delta > 0 ? `יקבל ${c.delta}` : `יאבד ${-c.delta}`} מוניטין
+                              <span className="text-gray-500"> (העלאה והורדות {c.logged > 0 ? `+${c.logged}` : c.logged}, לייקים {c.likes > 0 ? `+${c.likes}` : c.likes})</span>
+                            </li>
+                          ))}
                         </ul>
                       ) : (
-                        <p className="mt-1 text-xs text-gray-400">הבעלים לא מתחלף - המוניטין לא משתנה.</p>
+                        <p className="mt-1 text-xs text-gray-400">המוניטין של אף אחד לא משתנה.</p>
                       )}
                     </div>
                   )}

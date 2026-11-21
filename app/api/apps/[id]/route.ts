@@ -7,6 +7,7 @@ import { logAudit } from "@/lib/audit";
 import { sanitizeUserHtml } from "@/lib/sanitizeHtml";
 import { isImagesBanned, IMAGES_BANNED_MESSAGE } from "@/lib/imageBan";
 import { validateVideoRequest, isValidVideoKey } from "@/lib/media";
+import { isAppHolder } from "@/lib/partners";
 
 // עריכת פרטי הפרסום (שם/תיאור/קטגוריה/אייקון) - הבעלים של האפליקציה בלבד, או צוות.
 // שינוי פרטים בלבד (לא קובץ) לא מאפס את הבדיקה - זה נשאר כפי שהיה (מאושר/ממתין/וכו').
@@ -19,7 +20,8 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   const { data: app } = await admin.from("apps").select("*").eq("id", params.id).single();
   if (!app) return NextResponse.json({ error: "האפליקציה לא נמצאה" }, { status: 404 });
 
-  const isOwner = app.developer_id === user.id;
+  // בעלים או שותף (באפליקציה שיתופית) - שניהם יכולים לערוך באותה מידה.
+  const isOwner = isAppHolder(app, user.id);
   if (!isOwner && !isStaff(profile)) {
     return NextResponse.json({ error: "אין הרשאה לערוך אפליקציה זו" }, { status: 403 });
   }
@@ -68,6 +70,12 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   if ("platformOverride" in body && isStaff(profile)) {
     const v = body.platformOverride;
     if (v === "apk" || v === "software" || v === null) updates.platform_override = v;
+  }
+
+  // "אופליין / אונליין / לא ידוע" - צוות פיקוח ומנהל יכולים לתקן (למשל כשהמעלה סימן לא נכון).
+  if ("offlineSupport" in body && isStaff(profile)) {
+    const v = body.offlineSupport;
+    if (v === "offline" || v === "online" || v === "unknown") updates.offline_support = v;
   }
 
   let iconUploadUrl: string | undefined;
@@ -170,6 +178,18 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     });
   }
 
+  if ("offline_support" in updates && updates.offline_support !== app.offline_support) {
+    await logAudit({
+      actorId: user.id,
+      action: "change_app_offline",
+      targetType: "app",
+      targetId: app.id,
+      targetLabel: app.name,
+      meta: { from: app.offline_support, to: updates.offline_support },
+      undoable: false
+    });
+  }
+
   if ("platform_override" in updates) {
     await logAudit({
       actorId: user.id,
@@ -185,6 +205,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   revalidatePath("/");
   revalidatePath(`/apps/${app.id}`);
   revalidatePath(`/users/${app.developer_id}`);
+  if (app.partner_id) revalidatePath(`/users/${app.partner_id}`);
 
   return NextResponse.json({ ok: true, iconUploadUrl, iconKey, screenshotUploads, videoUpload });
 }
@@ -198,7 +219,7 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
   const { data: app } = await admin.from("apps").select("*").eq("id", params.id).single();
   if (!app) return NextResponse.json({ error: "האפליקציה לא נמצאה" }, { status: 404 });
 
-  const isOwner = app.developer_id === user.id;
+  const isOwner = isAppHolder(app, user.id);
   // צוות פיקוח (לא רק מנהל בפועל) יכול גם הוא למחוק אפליקציות - זה חלק מהרשאות הפיקוח הרגילות.
   const canDelete = (isOwner && app.status !== "approved") || isStaff(profile);
   if (!canDelete) return NextResponse.json({ error: "אין הרשאה למחוק אפליקציה זו" }, { status: 403 });
@@ -225,6 +246,7 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
   revalidatePath("/");
   revalidatePath(`/apps/${app.id}`);
   revalidatePath(`/users/${app.developer_id}`);
+  if (app.partner_id) revalidatePath(`/users/${app.partner_id}`);
 
   return NextResponse.json({ ok: true });
 }

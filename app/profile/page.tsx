@@ -45,8 +45,8 @@ export default async function ProfilePage() {
     const supabase = createServerSupabase();
     const { data } = await supabase
       .from("apps")
-      .select("*")
-      .eq("developer_id", user.id)
+      .select("*, developer:profiles!apps_developer_id_fkey(username), partner:profiles!apps_partner_id_fkey(username)")
+      .or(`developer_id.eq.${user.id},partner_id.eq.${user.id}`)
       .neq("status", "archived")
       .order("created_at", { ascending: false });
     apps = (data as AppRow[]) ?? [];

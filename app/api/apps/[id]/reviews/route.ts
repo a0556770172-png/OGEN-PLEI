@@ -5,6 +5,7 @@ import { createAdminSupabase } from "@/lib/supabase/admin";
 import { canComment, COMMENT_UNLOCK_THRESHOLD, COMMENT_UNLOCK_POINTS } from "@/lib/engagement-eligibility";
 import { logAudit } from "@/lib/audit";
 import { notifyForAppComment, notifyUsers } from "@/lib/notifications";
+import { isAppHolder } from "@/lib/partners";
 
 // GET: כל הביקורות (כוכבים + תגובה) על אפליקציה - ציבורי.
 export async function GET(_request: Request, { params }: { params: { id: string } }) {
@@ -22,7 +23,7 @@ export async function GET(_request: Request, { params }: { params: { id: string 
       .eq("app_id", params.id)
       .order("created_at", { ascending: false }) as any);
   }
-  const { data: appRow } = await admin.from("apps").select("developer_id").eq("id", params.id).maybeSingle();
+  const { data: appRow } = await admin.from("apps").select("developer_id, partner_id").eq("id", params.id).maybeSingle();
 
   const rows = reviews ?? [];
   const userIds = [...new Set(rows.map((r) => r.user_id))];
@@ -34,7 +35,7 @@ export async function GET(_request: Request, { params }: { params: { id: string 
   const enriched = rows.map((r) => ({ ...r, user: userMap.get(r.user_id) ?? null }));
   const avgRating = rows.length ? rows.reduce((s, r) => s + r.rating, 0) / rows.length : 0;
 
-  return NextResponse.json({ reviews: enriched, avgRating, count: rows.length, developerId: appRow?.developer_id ?? null });
+  return NextResponse.json({ reviews: enriched, avgRating, count: rows.length, developerId: appRow?.developer_id ?? null, partnerId: appRow?.partner_id ?? null });
 }
 
 // PATCH: בעל האפליקציה עונה לתגובה/דירוג שנכתבו על האפליקציה שלו ({ reviewId, reply }).
@@ -50,10 +51,10 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   if (text.length > 600) return NextResponse.json({ error: "התשובה ארוכה מדי (עד 600 תווים)" }, { status: 400 });
 
   const admin = createAdminSupabase();
-  const { data: app } = await admin.from("apps").select("id, name, developer_id").eq("id", params.id).maybeSingle();
+  const { data: app } = await admin.from("apps").select("id, name, developer_id, partner_id").eq("id", params.id).maybeSingle();
   if (!app) return NextResponse.json({ error: "האפליקציה לא נמצאה" }, { status: 404 });
-  if (app.developer_id !== user.id) {
-    return NextResponse.json({ error: "רק בעל האפליקציה יכול לענות לתגובות עליה" }, { status: 403 });
+  if (!isAppHolder(app, user.id)) {
+    return NextResponse.json({ error: "רק בעלי האפליקציה (הבעלים והשותף) יכולים לענות לתגובות עליה" }, { status: 403 });
   }
 
   const { data: review } = await admin

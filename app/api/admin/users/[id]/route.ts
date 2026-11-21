@@ -13,11 +13,15 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   if (!isStaff(profile)) {
     return NextResponse.json({ error: "רק צוות יכול לנהל משתמשים" }, { status: 403 });
   }
-  if (params.id === profile.id) {
+  const { action, username, sizeOverrideMb, hours, banReason, banHours, pointsDelta } = await request.json();
+
+  // הרשאת גודל (העלאת קובץ חריג) היא היחידה שמותר לצוות לתת גם לעצמו - ואז עד 1GB בלבד, גם
+  // למנהל בפועל. כל פעולה אחרת על החשבון של עצמך (חסימה, מוניטין, מחיקה...) נשארת אסורה.
+  const SELF_SIZE_CAP_MB = 1024;
+  const selfSizeAction = action === "set_size_override" || action === "clear_size_override";
+  if (params.id === profile.id && !selfSizeAction) {
     return NextResponse.json({ error: "לא ניתן לבצע פעולה זו על החשבון שלך" }, { status: 400 });
   }
-
-  const { action, username, sizeOverrideMb, hours, banReason, banHours, pointsDelta } = await request.json();
 
   // פעולות אלה (מינוי/הדחה מפיקוח, מתן/הסרת PRO, מתן הרשאת קבצים, עריכת פרטי משתמש) הן
   // בסמכות מנהל בפועל בלבד - גם חבר צוות פיקוח שרואה את המסך הזה לא יכול לבצע אותן.
@@ -117,6 +121,9 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     }
     if (profile.role !== "admin" && mb > staffCapMb) {
       return NextResponse.json({ error: `צוות פיקוח יכול לאשר עד ${staffCapMb}MB (1GB) בלבד - מעל זה נדרש אישור מנהל בפועל` }, { status: 403 });
+    }
+    if (params.id === profile.id && mb > SELF_SIZE_CAP_MB) {
+      return NextResponse.json({ error: `הרשאת חריגה לעצמך מוגבלת עד ${SELF_SIZE_CAP_MB}MB (1GB)` }, { status: 403 });
     }
     const { data: targetForLabel } = await admin.from("profiles").select("username").eq("id", params.id).single();
     const { error: updateError } = await admin.from("profiles").update({ size_override_mb: Math.round(mb) }).eq("id", params.id);

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
-import { UploadCloud, Loader2, AlertCircle, CheckCircle2, FileArchive, Image as ImageIcon, Sparkles, ShieldAlert, RefreshCw, X, Link2, Images } from "lucide-react";
+import { UploadCloud, Loader2, AlertCircle, CheckCircle2, FileArchive, Image as ImageIcon, Sparkles, ShieldAlert, RefreshCw, X, Link2, Images, Lock, Users } from "lucide-react";
 import RichTextEditor from "@/components/RichTextEditor";
 import UploadSuccess from "@/components/UploadSuccess";
 import { putToR2, extractIconFailureReason } from "@/lib/uploadHelpers";
@@ -73,10 +73,36 @@ export default function AppUploadForm({ mode = "new", targetApp }: { mode?: "new
   const [iconUrlLoading, setIconUrlLoading] = useState(false);
   // לאן הולכת תמונה שמודבקת (Ctrl+V) בעמוד: לאזור שהעכבר/הפוקוס נמצא בו לאחרונה
   const activeZone = useRef<"icon" | "shots">("icon");
+  // העלאה שיתופית: שני שותפים שווים באפליקציה (המוניטין מתחלק ביניהם, ושניהם יכולים לערוך).
+  const [shared, setShared] = useState(false);
+  const [partnerUsername, setPartnerUsername] = useState("");
+  const [partnerChecked, setPartnerChecked] = useState<string | null>(null); // שם שאומת מול השרת
+  const [partnerChecking, setPartnerChecking] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState<"idle" | "uploading" | "extracting-icon" | "needs-icon" | "done">("idle");
   // מה שנשלף אוטומטית מתוך ה-APK בעת בחירת הקובץ (גרסת אנדרואיד מינ׳, מספר גרסה).
   const [autoDetected, setAutoDetected] = useState<string[]>([]);
+
+  async function checkPartner(): Promise<boolean> {
+    const name = partnerUsername.trim();
+    if (!name) { setError("יש להזין את שם המשתמש של השותף"); return false; }
+    if (partnerChecked && partnerChecked.toLowerCase() === name.toLowerCase()) return true;
+    setPartnerChecking(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/apps/partner-check?username=${encodeURIComponent(name)}`, { cache: "no-store" });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) { setPartnerChecked(null); setError(json.error || "לא ניתן לבחור את המשתמש הזה כשותף"); return false; }
+      setPartnerChecked(json.username);
+      setPartnerUsername(json.username);
+      return true;
+    } catch {
+      setError("שגיאה בבדיקת השותף");
+      return false;
+    } finally {
+      setPartnerChecking(false);
+    }
+  }
 
   function pickIcon(files: File[]) {
     const f = files[0];
@@ -219,9 +245,10 @@ export default function AppUploadForm({ mode = "new", targetApp }: { mode?: "new
   // בעדכון - בלי אייקון חדש פשוט נשאר האייקון הקיים של האפליקציה.
   const iconRequiredNow = !isUpdate && !!file && !icon && !canAutoExtract;
 
-  function openConfirm(e: React.FormEvent) {
+  async function openConfirm(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    if (!isUpdate && shared && !(await checkPartner())) return;
     if (!file) { setError("יש לבחור קובץ להעלאה"); return; }
     if (!minAndroidVersion) { setError("חובה לבחור גרסת אנדרואיד מינימלית נדרשת"); return; }
     if (isUpdate && version.trim() === targetApp.version.trim()) {
@@ -256,7 +283,8 @@ export default function AppUploadForm({ mode = "new", targetApp }: { mode?: "new
           ...(!isUpdate && screenshots.length
             ? { screenshots: screenshots.map((s) => ({ fileName: s.name, contentType: s.type })) }
             : {}),
-          ...(!isUpdate && video ? { video: { fileName: video.name, contentType: video.type, fileSize: video.size } } : {})
+          ...(!isUpdate && video ? { video: { fileName: video.name, contentType: video.type, fileSize: video.size } } : {}),
+          ...(!isUpdate && shared ? { partnerUsername: partnerUsername.trim() } : {})
         })
       });
       const initJson = await initRes.json();
@@ -357,7 +385,8 @@ export default function AppUploadForm({ mode = "new", targetApp }: { mode?: "new
           zipTarget,
           packageName,
           screenshotKeys,
-          videoKey: uploadedVideoKey
+          videoKey: uploadedVideoKey,
+          ...(!isUpdate && shared ? { partnerUsername: partnerUsername.trim() } : {})
         })
       });
       const finalizeJson = await finalizeRes.json();
@@ -419,7 +448,7 @@ export default function AppUploadForm({ mode = "new", targetApp }: { mode?: "new
     return (
       <div className="mx-auto max-w-2xl">
         <div className="card p-8">
-          <UploadSuccess kind={isUpdate ? "update" : "private"} note={doneNote} />
+          <UploadSuccess kind={isUpdate ? "update" : "private"} note={doneNote} partner={!isUpdate && shared ? partnerUsername.trim() : undefined} />
         </div>
       </div>
     );
@@ -503,6 +532,67 @@ export default function AppUploadForm({ mode = "new", targetApp }: { mode?: "new
           </div>
         ) : (
           <form onSubmit={openConfirm} className="flex flex-col gap-4">
+            {!isUpdate && (
+              <div className="flex flex-col gap-3">
+                <p className="text-sm font-bold text-white">איך להעלות את האפליקציה?</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => { setShared(false); setError(""); }}
+                    className={`flex flex-col items-center gap-1 rounded-2xl border p-4 text-center transition ${
+                      !shared ? "border-primary bg-primary/15 text-white shadow-glow" : "border-white/10 bg-surface2 text-gray-400 hover:text-white"
+                    }`}
+                  >
+                    <Lock className="h-5 w-5" />
+                    <span className="text-sm font-black">רגילה</span>
+                    <span className="text-[11px] leading-snug opacity-80">בבעלותך בלבד</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setShared(true); setError(""); }}
+                    className={`flex flex-col items-center gap-1 rounded-2xl border p-4 text-center transition ${
+                      shared ? "border-accent bg-accent/15 text-white shadow-glow" : "border-white/10 bg-surface2 text-gray-400 hover:text-white"
+                    }`}
+                  >
+                    <Users className="h-5 w-5" />
+                    <span className="text-base font-black">שיתופית</span>
+                    <span className="text-[11px] leading-snug opacity-80">עם שותף - הכל שווה בשווה</span>
+                  </button>
+                </div>
+                {shared && (
+                  <div className="flex flex-col gap-2 rounded-2xl border border-accent/30 bg-accent/5 p-4">
+                    <label className="text-sm font-bold text-accent">שם המשתמש של השותף</label>
+                    <div className="flex gap-2">
+                      <input
+                        value={partnerUsername}
+                        onChange={(e) => { setPartnerUsername(e.target.value); setPartnerChecked(null); }}
+                        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); checkPartner(); } }}
+                        className="input-field flex-1"
+                        placeholder="שם המשתמש של השותף (חייב להיות חשבון מפתח)"
+                      />
+                      <button
+                        type="button"
+                        onClick={checkPartner}
+                        disabled={!partnerUsername.trim() || partnerChecking}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 px-3 text-sm text-gray-300 hover:text-white disabled:opacity-50"
+                      >
+                        {partnerChecking ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                        בדיקה
+                      </button>
+                    </div>
+                    {partnerChecked && (
+                      <p className="flex items-center gap-1.5 text-xs text-accent"><CheckCircle2 className="h-3.5 w-3.5" /> {partnerChecked} יהיה השותף שלך באפליקציה.</p>
+                    )}
+                    <ul className="list-disc ps-5 text-xs leading-relaxed text-gray-400">
+                      <li>המוניטין שהאפליקציה צוברת (אישור, הורדות ולייקים) מתחלק ביניכם שווה בשווה.</li>
+                      <li>שם המפתח באפליקציה מוצג כשל שניכם, בכל מקום.</li>
+                      <li>שניכם יכולים לערוך את הפוסט, להעלות גרסאות חדשות, להשהות הורדה ולענות לתגובות.</li>
+                      <li>האפליקציה נספרת במכסת האפליקציות שלך בלבד, והשותף מקבל התראה.</li>
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
             <div>
               <label className="mb-1.5 block text-sm text-gray-400">שם האפליקציה / התוכנה</label>
               <input required value={name} onChange={(e) => setName(e.target.value)} className="input-field" placeholder="שם האפליקציה או התוכנה" />
@@ -662,6 +752,12 @@ export default function AppUploadForm({ mode = "new", targetApp }: { mode?: "new
                 <span className="text-gray-500">שם</span>
                 <span className="font-bold text-white">{name || "—"}</span>
               </div>
+              {!isUpdate && shared && (
+                <div className="flex items-center justify-between">
+                  <span className="text-gray-500">שותף (חצי-חצי)</span>
+                  <span className="font-bold text-accent">{partnerUsername.trim()}</span>
+                </div>
+              )}
               <div className="flex items-center justify-between">
                 <span className="text-gray-500">גרסה</span>
                 <span className="font-bold text-white">{isUpdate ? `${targetApp.version} ← ` : ""}{version || "—"}</span>

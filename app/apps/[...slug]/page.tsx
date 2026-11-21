@@ -18,6 +18,8 @@ import AppReviews from "@/components/AppReviews";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { getCurrentProfile } from "@/lib/profile";
 import { isStaff } from "@/lib/auth-helpers";
+import { isAppHolder } from "@/lib/partners";
+import DeveloperCredit from "@/components/DeveloperCredit";
 import NotifyButton from "@/components/NotifyButton";
 import UpdateAppButton from "@/components/UpdateAppButton";
 import UpdatedBadge from "@/components/UpdatedBadge";
@@ -105,11 +107,11 @@ export default async function AppDetailPage({ params }: { params: { slug: string
       .order("reviewed_at", { ascending: false })
   ]);
   // צוות (מנהל/פיקוח) - וגם הבעלים עצמו - יכולים לערוך את פוסט הפרסום ישירות מכאן.
-  const canEditPost = !!profile && (isStaff(profile) || app.developer_id === user?.id);
+  const canEditPost = !!profile && (isStaff(profile) || isAppHolder(app, user?.id));
 
   // מנוי התראות לגרסה חדשה - רק לאפליקציה פרטית מאושרת, ורק אם המשתמש לא הבעלים. תלוי ב-user
   // שרק עכשיו ידוע, אז לא יכול להיכנס לאצווה המקבילה למעלה.
-  const canNotify = !!user && app.status === "approved" && app.source !== "public_suggestion" && app.developer_id !== user.id;
+  const canNotify = !!user && app.status === "approved" && app.source !== "public_suggestion" && !isAppHolder(app, user.id);
   let notifySubscribed = false;
   if (canNotify) {
     const { count } = await admin
@@ -143,7 +145,7 @@ export default async function AppDetailPage({ params }: { params: { slug: string
             </div>
             <p className="mb-4 text-gray-400">{app.short_description}</p>
             <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-gray-500 sm:justify-start">
-              <Link href={`/users/${app.developer_id}`} className="inline-flex items-center gap-1 transition hover:text-primary-light hover:underline"><User className="h-3.5 w-3.5" /> הועלה ע"י {app.developer?.username ?? "מפתח"}</Link>
+              <DeveloperCredit app={app} prefix='הועלה ע"י' />
               <span className="inline-flex items-center gap-1"><HardDrive className="h-3.5 w-3.5" /> {formatFileSize(app.file_size_bytes)}</span>
               <span className="inline-flex items-center gap-1"><Calendar className="h-3.5 w-3.5" /> גרסה {app.version}</span>
               <span>{category}</span>

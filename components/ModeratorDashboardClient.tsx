@@ -143,7 +143,7 @@ export default function ModeratorDashboardClient({
       {tab === "duplicates" && <DuplicatesQueue />}
       {tab === "community" && <CommunityReviewQueue />}
       {tab === "reports" && <AppReportsQueue />}
-      {tab === "sizeOverrides" && <SizeOverridePanel profiles={profiles} isAdmin={false} />}
+      {tab === "sizeOverrides" && <SizeOverridePanel profiles={profiles} isAdmin={false} selfId={currentProfile.id} />}
       {tab === "banAppeals" && <BanAppealsPanel appeals={banAppeals} />}
       {/* "מעקב צוותים" - אותו לוג בדיוק כמו "מעקב פיקוח" של הניהול, אבל ללא כפתור ביטול
           פעולה: כל חבר צוות רואה מה כל אחד עשה, ורק מנהל בפועל יכול לבטל פעולות. */}

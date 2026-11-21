@@ -1,5 +1,6 @@
 "use client";
 import { memo } from "react";
+import DeveloperCredit from "@/components/DeveloperCredit";
 import Link from "next/link";
 import Image from "next/image";
 import { Download, Package, User, Pin, ArrowUpCircle, Flame } from "lucide-react";
@@ -110,13 +111,7 @@ function AppCard({
             {app.developer?.username && (
               <>
                 <span className="text-gray-700">·</span>
-                <Link
-                  href={`/users/${app.developer_id}`}
-                  onClick={(e) => e.stopPropagation()}
-                  className="inline-flex items-center gap-1 transition hover:text-primary-light hover:underline"
-                >
-                  <User className="h-3.5 w-3.5" /> {app.developer.username}
-                </Link>
+                <DeveloperCredit app={app} stopPropagation />
               </>
             )}
           </span>

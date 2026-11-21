@@ -86,6 +86,8 @@ export interface UserDeletionRequest {
 export interface AppRow {
   id: string;
   developer_id: string;
+  // שותף באפליקציה שיתופית (בעלות משותפת של שני משתמשים) - null באפליקציה רגילה. ראו lib/partners.ts.
+  partner_id?: string | null;
   name: string;
   short_description: string;
   description_html: string;
@@ -131,6 +133,7 @@ export interface AppRow {
   created_at: string;
   updated_at: string;
   developer?: Profile;
+  partner?: Profile | null;
 }
 
 export type CommunityRequestStatus = "open" | "claimed" | "pending_review" | "fulfilled" | "closed";

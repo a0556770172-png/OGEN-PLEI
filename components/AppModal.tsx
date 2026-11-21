@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import DeveloperCredit from "@/components/DeveloperCredit";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import Image from "next/image";
@@ -196,9 +197,7 @@ export default function AppModal({
             </div>
             <p className="mb-4 text-gray-400">{app.short_description}</p>
             <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-gray-500 sm:justify-start">
-              <Link href={`/users/${app.developer_id}`} className="inline-flex items-center gap-1 transition hover:text-primary-light hover:underline">
-                <User className="h-3.5 w-3.5" /> הועלה ע"י {app.developer?.username ?? "מפתח"}
-              </Link>
+              <DeveloperCredit app={app} prefix='הועלה ע"י' />
               <span className="inline-flex items-center gap-1"><HardDrive className="h-3.5 w-3.5" /> {formatFileSize(app.file_size_bytes)}</span>
               <span className="inline-flex items-center gap-1"><Calendar className="h-3.5 w-3.5" /> גרסה {app.version}</span>
               <span>{category}</span>

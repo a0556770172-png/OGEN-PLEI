@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requireProfile, isStaff } from "@/lib/auth-helpers";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { logAudit } from "@/lib/audit";
-import { previewOwnership, transferOwnership, findUserByUsername, type AppSource } from "@/lib/appOwnership";
+import { previewOwnership, transferOwnership, findUserByUsername, type AppSource, type OwnershipTarget } from "@/lib/appOwnership";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +26,7 @@ export async function GET(request: Request) {
   const admin = createAdminSupabase();
   let query = admin
     .from("apps")
-    .select("id, name, source, status, downloads_count, developer_id, developer_name, developer:profiles!apps_developer_id_fkey(username)")
+    .select("id, name, source, status, downloads_count, developer_id, partner_id, developer_name, developer:profiles!apps_developer_id_fkey(username), partner:profiles!apps_partner_id_fkey(username)")
     .neq("status", "rejected")
     .order("created_at", { ascending: false })
     .limit(40);
@@ -49,12 +49,15 @@ export async function GET(request: Request) {
       downloads: a.downloads_count ?? 0,
       likes: likeMap.get(a.id) ?? 0,
       owner: a.developer?.username ?? "—",
+      partner: a.partner?.username ?? null,
       developerName: a.developer_name ?? null
     }))
   });
 }
 
-// POST { appId, toSource: "public_suggestion" | "developer_upload", toUsername?, confirm? }
+// POST { appId, toSource: "public_suggestion" | "developer_upload", toUsername?, toPartnerUsername?, confirm? }
+//   toUsername - הבעלים החדש (ריק = הבעלים נשאר).
+//   toPartnerUsername - שותף באפליקציה שיתופית (ריק = אפליקציה רגילה בלי שותף, גם כדי להסיר שותף קיים).
 // בלי confirm - תצוגה מקדימה בלבד (מה יקרה למוניטין). עם confirm: true - ביצוע.
 export async function POST(request: Request) {
   const auth = await requireStaff();
@@ -74,15 +77,29 @@ export async function POST(request: Request) {
     toUserId = user.id;
   }
 
+  let toPartnerId: string | null = null;
+  const toPartnerUsername = typeof body.toPartnerUsername === "string" ? body.toPartnerUsername.trim() : "";
+  if (toPartnerUsername) {
+    if (toSource !== "developer_upload") {
+      return NextResponse.json({ error: "שותף אפשרי רק באפליקציה פרטית" }, { status: 400 });
+    }
+    const partner = await findUserByUsername(toPartnerUsername);
+    if (!partner) return NextResponse.json({ error: `לא נמצא משתמש בשם "${toPartnerUsername}"` }, { status: 404 });
+    toPartnerId = partner.id;
+  }
+
+  const target: OwnershipTarget = { toSource, toUserId, toPartnerId };
+
   if (!body.confirm) {
-    const preview = await previewOwnership(appId, toSource, toUserId);
+    const preview = await previewOwnership(appId, target);
     if ("error" in preview) return NextResponse.json({ error: preview.error }, { status: 400 });
     return NextResponse.json({ preview });
   }
 
-  const done = await transferOwnership(appId, toSource, toUserId);
+  const done = await transferOwnership(appId, target);
   if ("error" in done) return NextResponse.json({ error: done.error }, { status: 400 });
 
+  const names = (users: { username: string }[]) => users.map((u) => u.username).join(" ו-");
   await logAudit({
     actorId: auth.profile.id,
     action: "transfer_app",
@@ -92,38 +109,53 @@ export async function POST(request: Request) {
     meta: {
       fromSource: done.fromSource,
       toSource: done.toSource,
-      from: done.from.username,
-      to: done.to.username,
-      points: done.ownerChanges ? done.loggedPoints + done.likePointsIn : 0
+      from: names(done.fromHolders),
+      to: names(done.toHolders),
+      shared: done.toHolders.length > 1,
+      points: done.changes.filter((c) => c.delta > 0).reduce((sum, c) => sum + c.delta, 0)
     },
     undoable: false
   });
 
-  // התראה לבעלים הקודם ולחדש, כדי שידעו למה המוניטין שלהם השתנה.
-  if (done.ownerChanges) {
+  // התראה לכל מי שהאפליקציה/המוניטין שלו השתנו, כדי שידעו למה.
+  if (done.holdersChange) {
     const admin = createAdminSupabase();
-    const moved = done.loggedPoints + done.likePointsOut;
-    await admin.from("user_notifications").insert([
-      {
-        user_id: done.from.id,
-        kind: "app_transfer",
-        title: `"${done.appName}" הועברה ל-${done.to.username}`,
-        body: moved ? `המוניטין שהאפליקציה צברה (${moved}) עבר יחד איתה.` : "הצוות העביר את הבעלות על האפליקציה.",
-        url: `/apps/${appId}`
-      },
-      {
-        user_id: done.to.id,
-        kind: "app_transfer",
-        title: `"${done.appName}" הועברה אליך`,
-        body:
-          (done.toSource === "developer_upload" ? "היא עכשיו אפליקציה פרטית שלך - אפשר לערוך אותה מהדשבורד." : "היא אפליקציה ציבורית בקרדיט שלך.") +
-          (done.loggedPoints + done.likePointsIn ? ` קיבלת ${done.loggedPoints + done.likePointsIn} מוניטין.` : ""),
-        url: `/apps/${appId}`
+    const involved = new Map<string, string>();
+    for (const u of [...done.fromHolders, ...done.toHolders]) involved.set(u.id, u.username);
+    const toIds = new Set(done.toHolders.map((u) => u.id));
+    const shared = done.toHolders.length > 1;
+    const notifs = [...involved.keys()].map((uid) => {
+      const change = done.changes.find((c) => c.id === uid);
+      const delta = change?.delta ?? 0;
+      const pointsNote = delta > 0 ? ` קיבלת ${delta} מוניטין.` : delta < 0 ? ` ירדו לך ${-delta} מוניטין (הם עברו יחד עם האפליקציה).` : "";
+      if (toIds.has(uid)) {
+        const others = done.toHolders.filter((u) => u.id !== uid);
+        return {
+          user_id: uid,
+          kind: "app_transfer",
+          title: shared ? `"${done.appName}" היא עכשיו שיתופית` : `"${done.appName}" הועברה אליך`,
+          body:
+            (shared
+              ? `אתה שותף עם ${others.map((u) => u.username).join(", ")} - המוניטין מתחלק ביניכם שווה בשווה, ושניכם יכולים לערוך אותה מהדשבורד.`
+              : done.toSource === "developer_upload"
+              ? "היא עכשיו אפליקציה פרטית שלך - אפשר לערוך אותה מהדשבורד."
+              : "היא אפליקציה ציבורית בקרדיט שלך.") + pointsNote,
+          url: `/apps/${appId}`
+        };
       }
-    ]);
+      return {
+        user_id: uid,
+        kind: "app_transfer",
+        title: `"${done.appName}" הועברה ל-${names(done.toHolders)}`,
+        body: delta ? `המוניטין שהאפליקציה צברה עבר יחד איתה.${pointsNote}` : "הצוות העביר את הבעלות על האפליקציה.",
+        url: `/apps/${appId}`
+      };
+    });
+    if (notifs.length) await admin.from("user_notifications").insert(notifs);
   }
 
   revalidatePath("/");
   revalidatePath(`/apps/${appId}`);
+  for (const u of [...done.fromHolders, ...done.toHolders]) revalidatePath(`/users/${u.id}`);
   return NextResponse.json({ ok: true, result: done });
 }

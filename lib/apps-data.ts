@@ -11,7 +11,7 @@ export async function getApprovedApps(): Promise<AppRow[]> {
   // האחרון (published_at): אפליקציה שקיבלה גרסה חדשה מאושרת עולה למעלה כאילו היא חדשה.
   const { data, error } = await supabase
     .from("apps")
-    .select("*, developer:profiles!apps_developer_id_fkey(username)")
+    .select("*, developer:profiles!apps_developer_id_fkey(username), partner:profiles!apps_partner_id_fkey(username)")
     .eq("status", "approved")
     .order("pinned", { ascending: false })
     .order("pinned_at", { ascending: false, nullsFirst: false })
@@ -50,7 +50,7 @@ export function slimForCard(app: AppRow): AppRow {
 // (api/apps/[id]/description) והחיפוש בתוכנו נעשה בשרת (api/apps/search). התוצאה משותפת בין
 // גולשים ל-10 שניות.
 const LITE_COLUMNS =
-  "id, developer_id, name, short_description, version, category, icon_key, file_name, file_key, file_size_bytes, min_android_version, status, downloads_count, platform_override, download_paused, download_paused_until, source, developer_name, offline_support, pinned, pinned_at, last_updated_at, published_at, created_at, updated_at, slug, screenshot_keys, video_key, package_name";
+  "id, developer_id, partner_id, name, short_description, version, category, icon_key, file_name, file_key, file_size_bytes, min_android_version, status, downloads_count, platform_override, download_paused, download_paused_until, source, developer_name, offline_support, pinned, pinned_at, last_updated_at, published_at, created_at, updated_at, slug, screenshot_keys, video_key, package_name";
 
 // שאילתת השרת עצמה (admin) - התוצאה משותפת לכל הגולשים, ולכן לא תלויה בהרשאות של מי שפתח אותה
 // ראשון. נחשפים בה רק שדות ציבוריים (שם המפתח מוצג ממילא ברשימת המשתמשים).
@@ -59,7 +59,7 @@ export async function getApprovedAppsLite(): Promise<AppRow[]> {
     const supabase = createAdminSupabase();
     const { data, error } = await supabase
       .from("apps")
-      .select(`${LITE_COLUMNS}, developer:profiles!apps_developer_id_fkey(username)`)
+      .select(`${LITE_COLUMNS}, developer:profiles!apps_developer_id_fkey(username), partner:profiles!apps_partner_id_fkey(username)`)
       .eq("status", "approved")
       .order("pinned", { ascending: false })
       .order("pinned_at", { ascending: false, nullsFirst: false })
@@ -71,26 +71,26 @@ export async function getApprovedAppsLite(): Promise<AppRow[]> {
   });
 }
 
+const APP_FULL_SELECT = "*, developer:profiles!apps_developer_id_fkey(username, points, is_pro), partner:profiles!apps_partner_id_fkey(username)";
+const APP_FULL_SELECT_LEGACY = "*, developer:profiles!apps_developer_id_fkey(username, points, is_pro)";
+
 export async function getAppById(id: string): Promise<AppRow | null> {
   const supabase = createServerSupabase();
-  const { data } = await supabase
-    .from("apps")
-    .select("*, developer:profiles!apps_developer_id_fkey(username, points, is_pro)")
-    .eq("id", id)
-    .single();
-  return (data as unknown as AppRow) ?? null;
+  const { data, error } = await supabase.from("apps").select(APP_FULL_SELECT).eq("id", id).single();
+  if (!error) return (data as unknown as AppRow) ?? null;
+  // עמידות: לפני מיגרציה 0084 (שותפים) אין עמודת partner_id - שליפה בלי השותף.
+  const { data: legacy } = await supabase.from("apps").select(APP_FULL_SELECT_LEGACY).eq("id", id).single();
+  return (legacy as unknown as AppRow) ?? null;
 }
 
 // מקבל id (קישורים ישנים) או slug (/apps/com.myapp או /apps/UserName/myapp).
 export async function getAppByKey(key: string): Promise<AppRow | null> {
   if (isUuid(key)) return getAppById(key);
   const supabase = createServerSupabase();
-  const { data } = await supabase
-    .from("apps")
-    .select("*, developer:profiles!apps_developer_id_fkey(username, points, is_pro)")
-    .eq("slug", key.toLowerCase())
-    .maybeSingle();
-  return (data as unknown as AppRow) ?? null;
+  const { data, error } = await supabase.from("apps").select(APP_FULL_SELECT).eq("slug", key.toLowerCase()).maybeSingle();
+  if (!error) return (data as unknown as AppRow) ?? null;
+  const { data: legacy } = await supabase.from("apps").select(APP_FULL_SELECT_LEGACY).eq("slug", key.toLowerCase()).maybeSingle();
+  return (legacy as unknown as AppRow) ?? null;
 }
 
 export async function getIconUrl(iconKey: string | null): Promise<string | null> {

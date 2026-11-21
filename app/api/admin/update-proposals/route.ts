@@ -16,7 +16,7 @@ export async function GET() {
   const { data, error } = await admin
     .from("app_version_proposals")
     .select(
-      "*, uploader:profiles!app_version_proposals_uploader_id_fkey(username), app:apps!app_version_proposals_app_id_fkey(id, name, version, file_name, file_size_bytes, developer_id, source, developer:profiles!apps_developer_id_fkey(username))"
+      "*, uploader:profiles!app_version_proposals_uploader_id_fkey(username), app:apps!app_version_proposals_app_id_fkey(id, name, version, file_name, file_size_bytes, developer_id, partner_id, source, developer:profiles!apps_developer_id_fkey(username), partner:profiles!apps_partner_id_fkey(username))"
     )
     .eq("status", "pending")
     .order("created_at", { ascending: true });

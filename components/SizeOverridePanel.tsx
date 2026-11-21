@@ -11,7 +11,7 @@ import type { Profile } from "@/types/database";
 // ברגע שהמשתמש בפועל מנצל את זה (מעלה קובץ שחורג מהמכסה הרגילה שלו), ההרשאה מתבטלת
 // אוטומטית לבד - ראו app/api/apps/finalize/route.ts, app/api/apps/upload-init/route.ts
 // ו-app/api/suggestions/route.ts.
-export default function SizeOverridePanel({ profiles, isAdmin = true }: { profiles: Profile[]; isAdmin?: boolean }) {
+export default function SizeOverridePanel({ profiles, isAdmin = true, selfId }: { profiles: Profile[]; isAdmin?: boolean; selfId?: string }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -26,9 +26,11 @@ export default function SizeOverridePanel({ profiles, isAdmin = true }: { profil
   }, [profiles, query]);
 
   async function setOverride(id: string, username: string) {
+    // לעצמך (מנהל או פיקוח) אפשר לתת חריגה של עד 1GB; מנהל בפועל לאחרים - ללא הגבלה.
+    const capMb = !isAdmin || id === selfId ? staffCapMb : Infinity;
     const input = window.prompt(
       `כמה מגה-בייט לאשר ל"${username}" להעלות בפעם הבאה (חד-פעמי בלבד)?\nלדוגמה: 300 או 500` +
-        (isAdmin ? "" : `\n(צוות פיקוח מוגבל עד ${staffCapMb}MB - 1GB)`)
+        (capMb === Infinity ? "" : `\n(${id === selfId ? "הרשאה לעצמך" : "צוות פיקוח"} מוגבלת עד ${staffCapMb}MB - 1GB)`)
     );
     if (input === null) return;
     const mb = Number(input.trim());
@@ -36,8 +38,8 @@ export default function SizeOverridePanel({ profiles, isAdmin = true }: { profil
       alert("יש להזין מספר תקין");
       return;
     }
-    if (!isAdmin && mb > staffCapMb) {
-      alert(`צוות פיקוח יכול לאשר עד ${staffCapMb}MB (1GB) בלבד - מעל זה נדרש אישור מנהל בפועל`);
+    if (mb > capMb) {
+      alert(id === selfId ? `הרשאת חריגה לעצמך מוגבלת עד ${staffCapMb}MB (1GB)` : `צוות פיקוח יכול לאשר עד ${staffCapMb}MB (1GB) בלבד - מעל זה נדרש אישור מנהל בפועל`);
       return;
     }
     setBusyId(id);
@@ -123,6 +125,10 @@ export default function SizeOverridePanel({ profiles, isAdmin = true }: { profil
           לנצל אותה שוב בלי אישור חדש. אם הוא מעלה בינתיים קובץ בתוך המכסה הרגילה, ההרשאה
           נשארת שמורה.
         </p>
+        <p className="mt-2 text-sm text-gray-400">
+          <b className="text-white">גם לעצמך:</b> אפשר לתת לעצמך הרשאת חריגה של עד 1024MB (1GB) - חפשו את השם שלכם ברשימה ולחצו
+          "מתן הרשאה". היא חד-פעמית כמו כל הרשאה, ותקפה גם כשמעלים גרסה חדשה לאפליקציה של מישהו אחר.
+        </p>
         {!isAdmin && (
           <p className="mt-2 text-sm font-bold text-gold">כצוות פיקוח, אתה יכול לאשר עד 1024MB (1GB) בלבד - מעל זה נדרש אישור מנהל בפועל.</p>
         )}
@@ -160,7 +166,7 @@ export default function SizeOverridePanel({ profiles, isAdmin = true }: { profil
             {filtered.map((p) => (
               <tr key={p.id} className="border-b border-border/50 last:border-0 hover:bg-surface2/50">
                 <td className="px-4 py-3">
-                  <div className="font-bold text-white">{p.username}</div>
+                  <div className="font-bold text-white">{p.username}{p.id === selfId && <span className="ms-1.5 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold text-primary-light">אתה</span>}</div>
                   <div className="text-xs text-gray-500">{p.email}</div>
                 </td>
                 <td className="px-4 py-3 text-xs text-gray-400">{p.is_pro ? "PRO (100MB)" : "רגיל (30MB)"}</td>

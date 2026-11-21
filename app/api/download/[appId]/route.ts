@@ -3,7 +3,8 @@ import { getCachedUser } from "@/lib/auth-cache";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { createDownloadUrl, BUCKETS } from "@/lib/r2";
-import { addPoints } from "@/lib/points";
+import { awardAppPoints } from "@/lib/points";
+import { isAppHolder } from "@/lib/partners";
 
 export async function POST(request: Request, { params }: { params: { appId: string } }) {
   const supabase = createServerSupabase();
@@ -18,7 +19,7 @@ export async function POST(request: Request, { params }: { params: { appId: stri
   const { data: app, error: appErr } = await admin.from("apps").select("*").eq("id", params.appId).single();
   if (appErr || !app) return NextResponse.json({ error: "האפליקציה לא נמצאה" }, { status: 404 });
 
-  const isOwner = app.developer_id === user.id;
+  const isOwner = isAppHolder(app, user.id);
   let isStaffUser = false;
   if (!isOwner) {
     const { data: reqProfile } = await admin.from("profiles").select("role, is_moderator").eq("id", user.id).single();
@@ -81,13 +82,8 @@ export async function POST(request: Request, { params }: { params: { appId: stri
 
   if (app.status === "approved" && !isOwnerOrStaff && pointsEligible) {
     const POINTS_PER_DOWNLOAD = 2;
-    await admin.from("points_log").insert({
-      profile_id: app.developer_id,
-      delta: POINTS_PER_DOWNLOAD,
-      reason: "download",
-      app_id: app.id
-    });
-    await addPoints(app.developer_id, POINTS_PER_DOWNLOAD);
+    // באפליקציה שיתופית המוניטין מתחלק שווה בשווה בין השותפים (נקודה לכל אחד).
+    await awardAppPoints(app, POINTS_PER_DOWNLOAD, "download");
   }
 
   return NextResponse.json({ url });
