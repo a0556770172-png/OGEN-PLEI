@@ -7,6 +7,7 @@ import { effectiveMaxUploadMb } from "@/lib/uploadQuota";
 import { isImagesBanned, IMAGES_BANNED_MESSAGE } from "@/lib/imageBan";
 import { validateVideoRequest, isValidVideoKey } from "@/lib/media";
 import { resolvePartner } from "@/lib/partners";
+import { isDeclaredSize } from "@/lib/uploadVerify";
 
 function sanitize(name: string) {
   return name.replace(/[^a-zA-Z0-9.\-_]/g, "_").slice(-80);
@@ -29,7 +30,7 @@ export async function POST(request: Request) {
     video?: { fileName: string; contentType: string; fileSize: number };
   };
 
-  if (!fileName || !fileSize || !contentType) {
+  if (!fileName || !isDeclaredSize(fileSize) || !contentType) {
     return NextResponse.json({ error: "חסרים פרטי קובץ" }, { status: 400 });
   }
 
@@ -69,7 +70,7 @@ export async function POST(request: Request) {
 
   const uuid = crypto.randomUUID();
   const fileKey = `apps/${user.id}/${uuid}-${sanitize(fileName)}`;
-  const uploadUrl = await createUploadUrl(BUCKETS.apps, fileKey, contentType);
+  const uploadUrl = await createUploadUrl(BUCKETS.apps, fileKey, contentType, fileSize);
 
   let iconKey: string | undefined;
   let iconUploadUrl: string | undefined;
@@ -92,7 +93,7 @@ export async function POST(request: Request) {
   let videoUpload: { key: string; uploadUrl: string } | undefined;
   if (video) {
     const key = `videos/${user.id}/${uuid}-${sanitize(video.fileName)}`;
-    videoUpload = { key, uploadUrl: await createUploadUrl(BUCKETS.assets, key, video.contentType) };
+    videoUpload = { key, uploadUrl: await createUploadUrl(BUCKETS.assets, key, video.contentType, Number(video.fileSize)) };
   }
 
   return NextResponse.json({ uploadUrl, fileKey, iconUploadUrl, iconKey, screenshotUploads, videoUpload });

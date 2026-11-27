@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import { requireProfile } from "@/lib/auth-helpers";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { MAX_SUGGESTION_MB } from "@/lib/constants";
-import { consumeOversizeGrant } from "@/lib/uploadQuota";
+import { consumeOversizeGrant, publicUploadMaxMb } from "@/lib/uploadQuota";
 import { sanitizeUserHtml } from "@/lib/sanitizeHtml";
 import { platformOverrideFor } from "@/lib/fileKind";
 import { createVersionProposal, approveVersionProposal } from "@/lib/versionProposals";
+import { verifyUploadedFile } from "@/lib/uploadVerify";
 
 // שלב 2 של "עדכן את האפליקציה": שומר את הגרסה החדשה כהצעה ממתינה לאישור הצוות. האפליקציה
 // החיה לא משתנה עד האישור. באישור - המעלה הופך לבעלים (ראו lib/versionProposals.ts).
@@ -22,15 +23,12 @@ export async function POST(request: Request, { params }: { params: { id: string 
   }
 
   const body = await request.json().catch(() => ({}));
-  const { fileKey, fileName, fileSize, version, name, shortDescription, descriptionHtml, category, iconKey, minAndroidVersion, offlineSupport, zipTarget } = body;
+  const { fileKey, fileName, version, name, shortDescription, descriptionHtml, category, iconKey, minAndroidVersion, offlineSupport, zipTarget } = body;
 
-  if (!fileKey || !fileName || !fileSize) {
+  if (!fileKey || !fileName) {
     return NextResponse.json({ error: "חסרים פרטי קובץ" }, { status: 400 });
   }
   // אבטחה: הקבצים חייבים להיות כאלה שהמשתמש עצמו העלה עכשיו (upload-init מייצר אותם בתיקייה שלו)
-  if (typeof fileKey !== "string" || !fileKey.startsWith(`apps/${user.id}/`)) {
-    return NextResponse.json({ error: "אין הרשאה לקובץ הזה" }, { status: 403 });
-  }
   if (iconKey && (typeof iconKey !== "string" || !iconKey.startsWith(`icons/${user.id}/`))) {
     return NextResponse.json({ error: "אין הרשאה לאייקון הזה" }, { status: 403 });
   }
@@ -41,6 +39,10 @@ export async function POST(request: Request, { params }: { params: { id: string 
     return NextResponse.json({ error: "חובה למלא את שם האפליקציה" }, { status: 400 });
   }
 
+  const uploaded = await verifyUploadedFile({ key: fileKey, prefix: `apps/${user.id}/`, maxMb: publicUploadMaxMb(profile) });
+  if ("error" in uploaded) return NextResponse.json({ error: uploaded.error }, { status: uploaded.status });
+  const fileSize = uploaded.size;
+
   let proposal;
   try {
     proposal = await createVersionProposal({
@@ -48,9 +50,9 @@ export async function POST(request: Request, { params }: { params: { id: string 
       uploader_id: user.id,
       kind: "public",
       version: String(version).trim(),
-      file_key: fileKey,
+      file_key: uploaded.key,
       file_name: String(fileName),
-      file_size_bytes: Number(fileSize),
+      file_size_bytes: fileSize,
       icon_key: iconKey ?? null,
       name: String(name).trim().slice(0, 120),
       short_description: String(shortDescription ?? "").slice(0, 140),
@@ -64,7 +66,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
     return NextResponse.json({ error: e?.message || "שגיאה בשמירת הגרסה החדשה" }, { status: 500 });
   }
 
-  await consumeOversizeGrant(profile, Number(fileSize), MAX_SUGGESTION_MB);
+  await consumeOversizeGrant(profile, fileSize, MAX_SUGGESTION_MB);
 
   // מנהל בפועל לא צריך לאשר לעצמו - הגרסה מתפרסמת מיד (כמו בהעלאה רגילה של מנהל).
   if (profile.role === "admin") {

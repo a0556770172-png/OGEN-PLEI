@@ -1,5 +1,5 @@
 import { createAdminSupabase } from "./supabase/admin";
-import { REFERRAL, PRO_MAX, planFor, bigUploadAvailable } from "./constants";
+import { REFERRAL, PRO_MAX, MAX_SUGGESTION_MB, planFor, bigUploadAvailable } from "./constants";
 import { isAppHolder, type AppHolders } from "./partners";
 import type { Profile } from "@/types/database";
 
@@ -21,6 +21,14 @@ export function effectiveMaxUploadMb(profile: QuotaProfile, baseMaxMb: number, o
       : 0;
   const monthlyBig = opts.privateUpload && bigUploadAvailable(profile) ? PRO_MAX.bigUploadMb : 0;
   return Math.max(baseMaxMb, adminOverride, referralOverride, monthlyBig);
+}
+
+// תקרת הגודל בשלב ה-finalize של העלאה ציבורית (הצעה / עדכון ציבורי). null = בלי הגבלה.
+// לחלון "ללא הגבלה" יש חסד של שעה, כדי שהעלאה שהתחילה בתוכו ונמשכה אחרי שפג לא תידחה.
+export function publicUploadMaxMb(profile: QuotaProfile & { unlimited_public_upload_until?: string | null }): number | null {
+  const until = profile.unlimited_public_upload_until ? new Date(profile.unlimited_public_upload_until).getTime() : 0;
+  if (until > Date.now() - 60 * 60 * 1000) return null;
+  return effectiveMaxUploadMb(profile, MAX_SUGGESTION_MB);
 }
 
 // על פרופיל של מי נגזרת מכסת הגודל בהעלאת גרסה חדשה לאפליקציה קיימת:

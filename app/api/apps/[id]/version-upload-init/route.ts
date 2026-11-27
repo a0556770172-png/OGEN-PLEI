@@ -4,6 +4,7 @@ import { createAdminSupabase } from "@/lib/supabase/admin";
 import { createUploadUrl, BUCKETS } from "@/lib/r2";
 import { effectiveMaxUploadMb, quotaProfileFor } from "@/lib/uploadQuota";
 import { isAppHolder } from "@/lib/partners";
+import { isDeclaredSize } from "@/lib/uploadVerify";
 
 function sanitize(name: string) {
   return name.replace(/[^a-zA-Z0-9.\-_]/g, "_").slice(-80);
@@ -32,7 +33,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
   }
 
   const { fileName, fileSize, contentType } = await request.json().catch(() => ({}));
-  if (!fileName || !fileSize || !contentType) {
+  if (!fileName || !isDeclaredSize(fileSize) || !contentType) {
     return NextResponse.json({ error: "חסרים פרטי קובץ" }, { status: 400 });
   }
 
@@ -47,7 +48,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
   }
 
   const fileKey = `apps/${app.developer_id}/${crypto.randomUUID()}-${sanitize(fileName)}`;
-  const uploadUrl = await createUploadUrl(BUCKETS.apps, fileKey, contentType);
+  const uploadUrl = await createUploadUrl(BUCKETS.apps, fileKey, contentType, fileSize);
 
   return NextResponse.json({ uploadUrl, fileKey });
 }

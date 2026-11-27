@@ -14,6 +14,7 @@ import { cleanPackageName } from "@/lib/appPath";
 import { validateVideoRequest, isValidVideoKey } from "@/lib/media";
 import { resolvePartner } from "@/lib/partners";
 import { notifyUsers } from "@/lib/notifications";
+import { verifyUploadedFile } from "@/lib/uploadVerify";
 
 export async function POST(request: Request) {
   const result = await requireProfile();
@@ -26,13 +27,13 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json();
-  const { name, shortDescription, descriptionHtml, version, category, fileKey, fileName, fileSize, iconKey, minAndroidVersion, offlineSupport, zipTarget, packageName, screenshotKeys, videoKey, partnerUsername } = body;
+  const { name, shortDescription, descriptionHtml, version, category, fileKey, fileName, iconKey, minAndroidVersion, offlineSupport, zipTarget, packageName, screenshotKeys, videoKey, partnerUsername } = body;
   // "אופליין / אונליין / לא ידוע" - נשאל תמיד באותה חלונית אישור כמו שאלת הנטפרי; אם משום
   // מה לא הגיע ערך תקין (למשל מטופס ישן שעוד לא עודכן), נופלים חזרה ל"לא ידוע" בלי להכשיל
   // את ההעלאה כולה בגלל זה.
   const validOfflineSupport = ["offline", "online", "unknown"].includes(offlineSupport) ? offlineSupport : "unknown";
 
-  if (!name || !fileKey || !fileName || !fileSize) {
+  if (!name || !fileKey || !fileName) {
     return NextResponse.json({ error: "חסרים שדות חובה" }, { status: 400 });
   }
   if (!version || !String(version).trim()) {
@@ -56,9 +57,8 @@ export async function POST(request: Request) {
   // תקרת הגודל האפקטיבית - כוללת הרשאת גודל חד-פעמית שאדמין נתן (size_override_mb) וגם
   // קרדיט חריגת 150MB שנצבר מהפניות (ראו lib/uploadQuota.ts).
   const effectiveMaxMb = effectiveMaxUploadMb(profile, plan.maxFileMb, { privateUpload: true });
-  const maxBytes = effectiveMaxMb * 1024 * 1024;
-  if (fileSize > maxBytes) {
-    return NextResponse.json({ error: `גודל הקובץ חורג מהמותר (מקסימום ${effectiveMaxMb}MB)` }, { status: 400 });
+  if (iconKey && (typeof iconKey !== "string" || !iconKey.startsWith(`icons/${user.id}/`) || iconKey.includes(".."))) {
+    return NextResponse.json({ error: "אין הרשאה לאייקון הזה" }, { status: 403 });
   }
 
   const admin = createAdminSupabase();
@@ -89,6 +89,11 @@ export async function POST(request: Request) {
   if (isImagesBanned(profile) && (validScreenshotKeys.length > 0 || validVideoKey || (iconKey && !String(iconKey).includes("-auto-extracted.")))) {
     return NextResponse.json({ error: IMAGES_BANNED_MESSAGE }, { status: 403 });
   }
+
+  // הגודל נלקח מהקובץ שנשמר בפועל באחסון, לא ממה שהדפדפן שלח
+  const uploaded = await verifyUploadedFile({ key: fileKey, prefix: `apps/${user.id}/`, maxMb: effectiveMaxMb });
+  if ("error" in uploaded) return NextResponse.json({ error: uploaded.error }, { status: uploaded.status });
+  const fileSize = uploaded.size;
 
   const { data: app, error } = await admin
     .from("apps")

@@ -3,10 +3,11 @@ import { requireProfile } from "@/lib/auth-helpers";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { notifyAdmins } from "@/lib/push";
 import { MAX_SUGGESTION_MB } from "@/lib/constants";
-import { consumeOversizeGrant } from "@/lib/uploadQuota";
+import { consumeOversizeGrant, publicUploadMaxMb } from "@/lib/uploadQuota";
 import { sanitizeUserHtml } from "@/lib/sanitizeHtml";
 import { isImagesBanned, IMAGES_BANNED_MESSAGE } from "@/lib/imageBan";
 import { validateVideoRequest, isValidVideoKey } from "@/lib/media";
+import { verifyUploadedFile } from "@/lib/uploadVerify";
 
 // כל משתמש מחובר (רגיל או מפתח) יכול להציע אפליקציה פופולרית להוספה למאגר הציבורי
 export async function POST(request: Request) {
@@ -25,7 +26,6 @@ export async function POST(request: Request) {
     developerName,
     fileKey,
     fileName,
-    fileSize,
     minAndroidVersion,
     offlineSupport,
     screenshotKeys,
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
   if (!developerName?.trim()) {
     return NextResponse.json({ error: "חובה לציין את שם המפתח/חברת הפיתוח האמיתית של האפליקציה" }, { status: 400 });
   }
-  if (!fileKey || !fileName || !fileSize) {
+  if (!fileKey || !fileName) {
     return NextResponse.json({ error: "חובה להעלות את קובץ ההתקנה של האפליקציה/התוכנה" }, { status: 400 });
   }
   // חובה לציין גרסת אנדרואיד מינימלית נדרשת גם בהצעת אפליקציה ציבורית, בדיוק כמו בהעלאה
@@ -65,6 +65,13 @@ export async function POST(request: Request) {
   if (isImagesBanned(profile) && (validScreenshotKeys.length > 0 || validVideoKey || iconKey)) {
     return NextResponse.json({ error: IMAGES_BANNED_MESSAGE }, { status: 403 });
   }
+  if (iconKey && (typeof iconKey !== "string" || !iconKey.startsWith(`icons/${user.id}/`) || iconKey.includes(".."))) {
+    return NextResponse.json({ error: "אין הרשאה לאייקון הזה" }, { status: 403 });
+  }
+
+  const uploaded = await verifyUploadedFile({ key: fileKey, prefix: `suggestions/${user.id}/`, maxMb: publicUploadMaxMb(profile) });
+  if ("error" in uploaded) return NextResponse.json({ error: uploaded.error }, { status: uploaded.status });
+  const fileSize = uploaded.size;
 
   const admin = createAdminSupabase();
   const { error } = await admin.from("app_suggestions").insert({
@@ -77,7 +84,7 @@ export async function POST(request: Request) {
     category: category?.trim() || "general",
     icon_key: iconKey || null,
     developer_name: developerName.trim(),
-    file_key: fileKey,
+    file_key: uploaded.key,
     file_name: fileName,
     file_size_bytes: fileSize,
     min_android_version: minAndroidVersion.trim(),

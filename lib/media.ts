@@ -13,7 +13,7 @@ export function validateVideoRequest(v: any): string | null {
   if (!v || typeof v.fileName !== "string" || !v.fileName.trim()) return "חסרים פרטי הסרטון";
   if (!isAllowedVideoType(v.contentType)) return "סוג הסרטון לא נתמך - יש להעלות MP4 או WEBM";
   const size = Number(v.fileSize);
-  if (!Number.isFinite(size) || size <= 0) return "חסרים פרטי הסרטון";
+  if (!Number.isSafeInteger(size) || size <= 0) return "חסרים פרטי הסרטון";
   if (size > MAX_VIDEO_BYTES) return `הסרטון גדול מדי (מקסימום ${MAX_VIDEO_MB}MB)`;
   return null;
 }

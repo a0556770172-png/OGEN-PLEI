@@ -46,14 +46,16 @@ function toAmzDate(date: Date): string {
 }
 
 interface PresignOptions {
-  method: "GET" | "PUT" | "DELETE";
+  method: "GET" | "PUT" | "DELETE" | "HEAD";
   bucket: string;
   key: string;
   expiresIn?: number;
   extraQuery?: Record<string, string>;
+  // כשמוגדר - הגודל נכנס לחתימה, והאחסון מקבל רק העלאה בגודל הזה בדיוק.
+  contentLength?: number;
 }
 
-function presignR2Url({ method, bucket, key, expiresIn = 300, extraQuery = {} }: PresignOptions): string {
+function presignR2Url({ method, bucket, key, expiresIn = 300, extraQuery = {}, contentLength }: PresignOptions): string {
   const accountId = process.env.R2_ACCOUNT_ID!;
   const accessKeyId = process.env.R2_ACCESS_KEY_ID!;
   const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY!;
@@ -73,15 +75,16 @@ function presignR2Url({ method, bucket, key, expiresIn = 300, extraQuery = {} }:
     "X-Amz-Credential": `${accessKeyId}/${credentialScope}`,
     "X-Amz-Date": amzDate,
     "X-Amz-Expires": String(expiresIn),
-    "X-Amz-SignedHeaders": "host",
+    "X-Amz-SignedHeaders": contentLength === undefined ? "host" : "content-length;host",
     ...extraQuery
   };
 
   const sortedKeys = Object.keys(queryParams).sort();
   const canonicalQueryString = sortedKeys.map((k) => `${rfc3986Encode(k)}=${rfc3986Encode(queryParams[k])}`).join("&");
 
-  const canonicalHeaders = `host:${host}\n`;
-  const signedHeaders = "host";
+  // הכותרות החתומות חייבות להופיע בסדר אלפביתי
+  const canonicalHeaders = `${contentLength === undefined ? "" : `content-length:${contentLength}\n`}host:${host}\n`;
+  const signedHeaders = queryParams["X-Amz-SignedHeaders"];
   const payloadHash = "UNSIGNED-PAYLOAD";
 
   const canonicalRequest = [method, canonicalUri, canonicalQueryString, canonicalHeaders, signedHeaders, payloadHash].join("\n");
@@ -94,8 +97,26 @@ function presignR2Url({ method, bucket, key, expiresIn = 300, extraQuery = {} }:
   return `https://${host}${canonicalUri}?${canonicalQueryString}&X-Amz-Signature=${signature}`;
 }
 
-export async function createUploadUrl(bucket: string, key: string, _contentType: string, expiresIn = 600): Promise<string> {
-  return presignR2Url({ method: "PUT", bucket, key, expiresIn });
+// contentLength - להעלאות עם מגבלת גודל: בלעדיו אפשר להעלות לקישור קובץ בכל גודל, גם אחרי
+// שהשרת כבר בדק את הקובץ (הקישור נשאר תקף כמה דקות).
+export async function createUploadUrl(
+  bucket: string,
+  key: string,
+  _contentType: string,
+  contentLength?: number,
+  expiresIn = 600
+): Promise<string> {
+  return presignR2Url({ method: "PUT", bucket, key, expiresIn, contentLength });
+}
+
+// גודל הקובץ כפי שנשמר בפועל באחסון. null = הקובץ לא קיים. זורק אם האחסון לא ענה כצפוי.
+export async function objectSize(bucket: string, key: string): Promise<number | null> {
+  const url = presignR2Url({ method: "HEAD", bucket, key, expiresIn: 60 });
+  const res = await fetch(url, { method: "HEAD", cache: "no-store", headers: { "Accept-Encoding": "identity" } });
+  if (res.status === 404) return null;
+  const length = res.headers.get("content-length");
+  if (!res.ok || length === null) throw new Error(`R2 head failed: ${res.status}`);
+  return Number(length);
 }
 
 export async function createDownloadUrl(bucket: string, key: string, filename?: string, expiresIn = 300): Promise<string> {

@@ -5,6 +5,7 @@ import { MAX_SUGGESTION_MB } from "@/lib/constants";
 import { effectiveMaxUploadMb } from "@/lib/uploadQuota";
 import { isImagesBanned, IMAGES_BANNED_MESSAGE } from "@/lib/imageBan";
 import { validateVideoRequest, isValidVideoKey } from "@/lib/media";
+import { isDeclaredSize } from "@/lib/uploadVerify";
 
 function sanitize(name: string) {
   return name.replace(/[^a-zA-Z0-9.\-_]/g, "_").slice(-80);
@@ -26,7 +27,7 @@ export async function POST(request: Request) {
   if ((iconFileName || video || (Array.isArray(screenshots) && screenshots.length)) && isImagesBanned(profile)) {
     return NextResponse.json({ error: IMAGES_BANNED_MESSAGE }, { status: 403 });
   }
-  if (!fileName || !fileSize) {
+  if (!fileName || !isDeclaredSize(fileSize)) {
     return NextResponse.json({ error: "חסרים פרטי קובץ" }, { status: 400 });
   }
 
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
 
   const uuid = crypto.randomUUID();
   const fileKey = `suggestions/${user.id}/${uuid}-${sanitize(fileName)}`;
-  const uploadUrl = await createUploadUrl(BUCKETS.apps, fileKey, contentType || "application/octet-stream");
+  const uploadUrl = await createUploadUrl(BUCKETS.apps, fileKey, contentType || "application/octet-stream", fileSize);
 
   // אייקון - אופציונלי, בדיוק כמו בהעלאה הפרטית (ראו app/api/apps/upload-init/route.ts).
   let iconKey: string | undefined;
@@ -70,7 +71,7 @@ export async function POST(request: Request) {
   let videoUpload: { key: string; uploadUrl: string } | undefined;
   if (video) {
     const key = `videos/${user.id}/${uuid}-${sanitize(String(video.fileName))}`;
-    videoUpload = { key, uploadUrl: await createUploadUrl(BUCKETS.assets, key, video.contentType) };
+    videoUpload = { key, uploadUrl: await createUploadUrl(BUCKETS.assets, key, video.contentType, Number(video.fileSize)) };
   }
 
   return NextResponse.json({ uploadUrl, fileKey, iconUploadUrl, iconKey, screenshotUploads, videoUpload });

@@ -4,6 +4,7 @@ import { createAdminSupabase } from "@/lib/supabase/admin";
 import { createUploadUrl, BUCKETS } from "@/lib/r2";
 import { MAX_SUGGESTION_MB } from "@/lib/constants";
 import { effectiveMaxUploadMb } from "@/lib/uploadQuota";
+import { isDeclaredSize } from "@/lib/uploadVerify";
 
 function sanitize(name: string) {
   return name.replace(/[^a-zA-Z0-9.\-_]/g, "_").slice(-80);
@@ -25,7 +26,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
   }
 
   const { fileName, fileSize, contentType, iconFileName, iconContentType } = await request.json().catch(() => ({}));
-  if (!fileName || !fileSize) {
+  if (!fileName || !isDeclaredSize(fileSize)) {
     return NextResponse.json({ error: "חסרים פרטי קובץ" }, { status: 400 });
   }
 
@@ -39,7 +40,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
 
   const uuid = crypto.randomUUID();
   const fileKey = `apps/${user.id}/${uuid}-${sanitize(fileName)}`;
-  const uploadUrl = await createUploadUrl(BUCKETS.apps, fileKey, contentType || "application/octet-stream");
+  const uploadUrl = await createUploadUrl(BUCKETS.apps, fileKey, contentType || "application/octet-stream", fileSize);
 
   let iconKey: string | undefined;
   let iconUploadUrl: string | undefined;

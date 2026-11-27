@@ -133,7 +133,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     const vr = body.videoUploadRequest;
     const safeVideoName = String(vr.fileName).replace(/[^a-zA-Z0-9.\-_]/g, "_").slice(-80);
     const key = `videos/${app.developer_id}/${crypto.randomUUID()}-${safeVideoName}`;
-    videoUpload = { key, uploadUrl: await createUploadUrl(BUCKETS.assets, key, vr.contentType) };
+    videoUpload = { key, uploadUrl: await createUploadUrl(BUCKETS.assets, key, vr.contentType, Number(vr.fileSize)) };
   }
   if ("videoKey" in body) {
     if (body.videoKey === null) {
