@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import {
   User as UserIcon,
   ShieldCheck,
-  Crown,
   Package,
   MessageSquare,
   MoreHorizontal,
@@ -28,6 +27,7 @@ import ForumVideo from "./ForumVideo";
 import { forumSnippet } from "@/lib/forumText";
 import ForumLikeButton from "./ForumLikeButton";
 import type { ForumPost } from "@/lib/forum";
+import { PlanIcon } from "@/components/PlanBadge";
 
 function timeAgo(dateStr: string) {
   const mins = Math.floor((Date.now() - new Date(dateStr).getTime()) / 60000);
@@ -185,7 +185,7 @@ export default function ForumPostCard({
             {(post.author.role === "developer" || post.author.role === "admin") && (
               <Package className="h-3 w-3 text-accent" />
             )}
-            {post.author.isPro && <Crown className="h-3 w-3 text-gold" />}
+            <PlanIcon isPro={post.author.isPro} isProMax={post.author.isProMax} className="h-3 w-3" />
             <span className="text-gray-600">· {timeAgo(post.createdAt)}</span>
             {post.editedAt && <span className="text-[10px] text-gray-600" title={new Date(post.editedAt).toLocaleString("he-IL")}>(נערך)</span>}
             {post.pinned && (

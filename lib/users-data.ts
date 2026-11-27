@@ -11,6 +11,7 @@ export interface PublicUserSummary {
   role: string;
   is_moderator: boolean;
   is_pro: boolean;
+  is_pro_max: boolean;
   avatarUrl: string | null;
   appsCount: number;
   points: number;
@@ -51,7 +52,7 @@ export async function getPublicUsersPage(opts: {
 
   let query = admin
     .from("profiles")
-    .select("id, username, role, is_moderator, is_pro, avatar_key, points, created_at, last_seen_at", { count: "exact" });
+    .select("id, username, role, is_moderator, is_pro, is_pro_max, avatar_key, points, created_at, last_seen_at", { count: "exact" });
   const q = opts.q?.trim();
   if (q) query = query.ilike("username", `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
   if (opts.onlineOnly) query = query.gte("last_seen_at", new Date(Date.now() - 5 * 60 * 1000).toISOString());
@@ -86,6 +87,7 @@ export async function getPublicUsersPage(opts: {
       role: p.role,
       is_moderator: p.is_moderator,
       is_pro: p.is_pro,
+      is_pro_max: !!p.is_pro_max,
       avatarUrl: await getAvatarUrl(p.avatar_key, p.role),
       appsCount: appsCountByDev.get(p.id) ?? 0,
       points: p.points ?? 0,
@@ -116,7 +118,7 @@ export async function getPublicUsersList(): Promise<PublicUserSummary[]> {
   const rows = await fetchAllRows<any>((from, to) =>
     admin
       .from("profiles")
-      .select("id, username, role, is_moderator, is_pro, avatar_key, points, created_at, last_seen_at")
+      .select("id, username, role, is_moderator, is_pro, is_pro_max, avatar_key, points, created_at, last_seen_at")
       .order("points", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: true })
       .range(from, to)
@@ -139,6 +141,7 @@ export async function getPublicUsersList(): Promise<PublicUserSummary[]> {
       role: p.role,
       is_moderator: p.is_moderator,
       is_pro: p.is_pro,
+      is_pro_max: !!p.is_pro_max,
       avatarUrl: await getAvatarUrl(p.avatar_key, p.role),
       appsCount: appsCountByDev.get(p.id) ?? 0,
       points: p.points ?? 0,
@@ -167,6 +170,7 @@ export async function getPublicUserDetail(id: string): Promise<PublicUserDetail 
     role: p.role,
     is_moderator: p.is_moderator,
     is_pro: p.is_pro,
+    is_pro_max: !!p.is_pro_max,
     // תוקן: היה חסר p.role - בלעדיו המנהל בפועל לא קיבל את לוגו האתר כתמונת פרופיל ברירת
     // מחדל כאן (ראו lib/avatar.ts), בניגוד לשני הקריאות האחרות ב-lib/users-data.ts.
     avatarUrl: await getAvatarUrl(p.avatar_key, p.role),

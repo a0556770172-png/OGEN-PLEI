@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { ShieldCheck, Users, Layers, Star, Crown, UploadCloud, Download, Gift, MessageSquareText, LifeBuoy, ArrowLeft, Heart, ThumbsUp, Share2 } from "lucide-react";
-import { REFERRAL } from "@/lib/constants";
+import { ShieldCheck, Users, Layers, Star, Crown, UploadCloud, Download, Gift, MessageSquareText, LifeBuoy, ArrowLeft, Heart, ThumbsUp, Share2, Gem } from "lucide-react";
+import { REFERRAL, LIMITS, PRO_MAX } from "@/lib/constants";
 
 export const metadata = { title: "הסברים — עוגן פליי" };
 
@@ -104,6 +104,24 @@ export default function AboutPage() {
             </div>
           </div>
         </div>
+      </section>
+
+      <section className="card border border-purple-500/30 p-8">
+        <div className="mb-4 flex items-center gap-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-500/15 text-purple-400"><Gem className="h-4 w-4" /></div>
+          <h2 className="text-2xl font-black">מסלול PRO MAX</h2>
+        </div>
+        <ul className="flex flex-col gap-2 text-sm text-gray-300">
+          <li className="flex items-center gap-2"><Star className="h-3.5 w-3.5 text-purple-400" /> עד {LIMITS.proMax.maxApps} אפליקציות/תוכנות פעילות ועד {LIMITS.proMax.maxFileMb}MB לקובץ</li>
+          <li className="flex items-center gap-2"><Star className="h-3.5 w-3.5 text-purple-400" /> העלאה פרטית אחת של עד 1GB בכל {PRO_MAX.bigUploadEveryDays} יום</li>
+          <li className="flex items-center gap-2"><Star className="h-3.5 w-3.5 text-purple-400" /> עד {LIMITS.proMax.maxScreenshots} צילומי מסך, קדימות בבדיקה וסימון יהלום סגול</li>
+          <li className="flex items-center gap-2"><Star className="h-3.5 w-3.5 text-purple-400" /> וגם כל יתרונות ה-PRO</li>
+        </ul>
+        <p className="mt-4 text-sm text-gray-400">
+          המסלול ניתן אוטומטית כשהאפליקציות הפרטיות שלכם מגיעות ל-{PRO_MAX.downloads.toLocaleString("he-IL")} הורדות. נספרות רק
+          הורדות של משתמשים אחרים, עד {PRO_MAX.perUserCap} לכל משתמש בכל אפליקציה.{" "}
+          <Link href="/whats-new" className="text-primary-light hover:underline">לכל הפרטים</Link>
+        </p>
       </section>
 
       <section className="card p-8">

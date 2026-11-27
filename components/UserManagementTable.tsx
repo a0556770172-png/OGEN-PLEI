@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Ban, ShieldCheck, Crown, Loader2, ShieldOff, UserCog, Trash2, Paperclip, Pencil, ThumbsUp, MessageSquare, Star, Clock, Search, KeyRound, Plus, Minus } from "lucide-react";
+import { Ban, ShieldCheck, Crown, Gem, Loader2, ShieldOff, UserCog, Trash2, Paperclip, Pencil, ThumbsUp, MessageSquare, Star, Clock, Search, KeyRound, Plus, Minus } from "lucide-react";
 import type { Profile } from "@/types/database";
 
 const ROLE_LABEL: Record<string, string> = { user: "משתמש", developer: "מפתח", admin: "מנהל", moderator: "פיקוח" };
@@ -216,7 +216,11 @@ export default function UserManagementTable({ profiles, isAdmin = false }: { pro
               </td>
               <td className="px-4 py-3">
                 <span className="rounded-full bg-surface2 px-2.5 py-1 text-xs font-bold text-gray-300">{ROLE_LABEL[p.role]}</span>
-                {p.is_pro && <span className="ms-1 rounded-full bg-gold/15 px-2 py-1 text-xs font-bold text-gold">PRO</span>}
+                {p.is_pro_max ? (
+                  <span className="ms-1 rounded-full bg-purple-500/15 px-2 py-1 text-xs font-bold text-purple-400">PRO MAX</span>
+                ) : p.is_pro ? (
+                  <span className="ms-1 rounded-full bg-gold/15 px-2 py-1 text-xs font-bold text-gold">PRO</span>
+                ) : null}
                 {p.is_moderator && <span className="ms-1 rounded-full bg-primary/15 px-2 py-1 text-xs font-bold text-primary-light">פיקוח</span>}
                 {p.is_moderator && p.can_send_attachments && (
                   <span className="ms-1 rounded-full bg-accent/15 px-2 py-1 text-xs font-bold text-accent">הרשאת קבצים</span>
@@ -331,6 +335,13 @@ export default function UserManagementTable({ profiles, isAdmin = false }: { pro
                           <button title="הסרת PRO" onClick={() => act(p.id, "remove_pro")} className="rounded-lg p-1.5 text-gray-400 hover:bg-surface2"><Crown className="h-4 w-4" /></button>
                         ) : (
                           <button title="הפיכה למפתח PRO" onClick={() => act(p.id, "make_pro")} className="rounded-lg p-1.5 text-gold hover:bg-gold/10"><Crown className="h-4 w-4" /></button>
+                        )
+                      )}
+                      {isAdmin && (p.role === "developer" || p.is_pro_max) && (
+                        p.is_pro_max ? (
+                          <button title="הסרת PRO MAX (לא יינתן שוב אוטומטית)" onClick={() => act(p.id, "remove_pro_max")} className="rounded-lg bg-purple-500/10 p-1.5 text-gray-400 hover:bg-surface2"><Gem className="h-4 w-4" /></button>
+                        ) : (
+                          <button title="מתן PRO MAX" onClick={() => act(p.id, "make_pro_max")} className="rounded-lg p-1.5 text-purple-400 hover:bg-purple-500/10"><Gem className="h-4 w-4" /></button>
                         )
                       )}
                       {p.role !== "admin" && (

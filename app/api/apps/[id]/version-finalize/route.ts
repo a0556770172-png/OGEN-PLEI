@@ -66,7 +66,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
 
   // מכסת הגודל וההרשאות: של מי שמעלה אם הוא הבעלים/השותף, אחרת של בעל האפליקציה (או של הצוות
   // עצמו אם התקרה שלו גבוהה יותר) - אותה בחירה בדיוק כמו ב-version-upload-init.
-  const { profile: quotaProfile, baseMaxMb } = await quotaProfileFor(app, profile);
+  const { profile: quotaProfile, baseMaxMb, privateUpload } = await quotaProfileFor(app, profile);
 
   if (app.status === "approved" && !isAdminUpload) {
     try {
@@ -90,7 +90,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
     } catch (e: any) {
       return NextResponse.json({ error: e?.message || "שגיאה בשמירת הגרסה החדשה" }, { status: 500 });
     }
-    await consumeOversizeGrant(quotaProfile, Number(fileSize), baseMaxMb);
+    await consumeOversizeGrant(quotaProfile, Number(fileSize), baseMaxMb, { privateUpload });
     informOtherPartner();
     return NextResponse.json({ ok: true, pendingProposal: true });
   }
@@ -117,7 +117,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
   }
 
   // אם הקובץ החדש חרג מהמכסה הרגילה - "שורפים" הרשאה אחת (קודם קרדיט הפניה, ואז הרשאת אדמין).
-  await consumeOversizeGrant(quotaProfile, Number(fileSize), baseMaxMb);
+  await consumeOversizeGrant(quotaProfile, Number(fileSize), baseMaxMb, { privateUpload });
 
   informOtherPartner();
 

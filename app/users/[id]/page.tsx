@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { User as UserIcon, ShieldCheck, Crown, Package, Calendar, Clock, StickyNote, Mail, MessagesSquare, Coins } from "lucide-react";
+import { User as UserIcon, ShieldCheck, Package, Calendar, Clock, StickyNote, Mail, MessagesSquare, Coins } from "lucide-react";
 import { getPublicUserDetail } from "@/lib/users-data";
 import { parseMitmachimUrl } from "@/lib/mitmachim";
 import { getIconUrl } from "@/lib/apps-data";
@@ -15,6 +15,7 @@ import DmButton from "@/components/DmButton";
 import NotifyButton from "@/components/NotifyButton";
 import FollowButton from "@/components/FollowButton";
 import FollowLists from "@/components/FollowLists";
+import { PlanBadge } from "@/components/PlanBadge";
 
 export const dynamic = "force-dynamic";
 
@@ -84,9 +85,7 @@ export default async function PublicUserPage({ params }: { params: { id: string 
           {isDeveloper && (
             <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-3 py-1 text-xs font-bold text-accent"><Package className="h-3.5 w-3.5" /> מפתח</span>
           )}
-          {user.is_pro && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-3 py-1 text-xs font-bold text-gold"><Crown className="h-3.5 w-3.5" /> PRO</span>
-          )}
+          <PlanBadge isPro={user.is_pro} isProMax={user.is_pro_max} />
           <span className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-3 py-1 text-xs font-bold text-gold">
             <Coins className="h-3.5 w-3.5" /> {user.points.toLocaleString("he-IL")} מוניטין
           </span>

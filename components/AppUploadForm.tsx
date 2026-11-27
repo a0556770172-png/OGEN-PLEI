@@ -12,9 +12,9 @@ import FileKindNotice from "@/components/FileKindNotice";
 import DropZone from "@/components/DropZone";
 import VideoPicker from "@/components/VideoPicker";
 import type { AppRow, Category } from "@/types/database";
+import { LIMITS } from "@/lib/constants";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const MAX_SCREENSHOTS = 8;
 // גודל מקסימלי לחילוץ אייקון/שם חבילה אוטומטי (זהה ל-lib/extractIcon.ts בשרת)
 const MAX_AUTO_EXTRACT_BYTES = 35 * 1024 * 1024;
 
@@ -47,7 +47,20 @@ function Thumb({ file, onRemove, className = "h-20 w-20" }: { file: File; onRemo
 //   * mode="update" - "עדכן את האפליקציה" לאפליקציה ציבורית (app/apps/[id]/update): כל הפרטים
 //     מגיעים ממולאים מהאפליקציה, והגרסה נשלחת לבדיקת הצוות. באישור - המעלה הופך לבעלים.
 // משתמש ב-useSearchParams (מילוי מראש מהעוזר החכם) - יש לעטוף ב-Suspense.
-export default function AppUploadForm({ mode = "new", targetApp }: { mode?: "new" | "update"; targetApp?: AppRow }) {
+export default function AppUploadForm({
+  mode = "new",
+  targetApp,
+  maxScreenshots = LIMITS.free.maxScreenshots,
+  maxFileMb,
+  bigUploadMb = null
+}: {
+  mode?: "new" | "update";
+  targetApp?: AppRow;
+  // מכסות המסלול של המעלה (בהעלאה חדשה בלבד). bigUploadMb - ההעלאה החודשית של PRO MAX, כשהיא זמינה.
+  maxScreenshots?: number;
+  maxFileMb?: number;
+  bigUploadMb?: number | null;
+}) {
   const isUpdate = mode === "update" && !!targetApp;
   const searchParams = useSearchParams();
   // מילוי מראש מהעוזר החכם (start_upload) - הבוט מעביר לכאן עם השדות שסוכמו בשיחה.
@@ -66,7 +79,7 @@ export default function AppUploadForm({ mode = "new", targetApp }: { mode?: "new
   const [zipTarget, setZipTarget] = useState<"apk" | "software">("apk");
   const [file, setFile] = useState<File | null>(null);
   const [icon, setIcon] = useState<File | null>(null);
-  // צילומי מסך (עד 8) - רק בהעלאה חדשה
+  // צילומי מסך (לפי מכסת המסלול) - רק בהעלאה חדשה
   const [screenshots, setScreenshots] = useState<File[]>([]);
   const [video, setVideo] = useState<File | null>(null);
   const [iconUrlInput, setIconUrlInput] = useState("");
@@ -120,8 +133,8 @@ export default function AppUploadForm({ mode = "new", targetApp }: { mode?: "new
     else if (ok.length < images.length) setError("חלק מהתמונות גדולות מדי (מקסימום 5MB לתמונה) ולא נוספו");
     else setError("");
     setScreenshots((prev) => {
-      if (prev.length + ok.length > MAX_SCREENSHOTS) setError(`אפשר להוסיף עד ${MAX_SCREENSHOTS} צילומי מסך`);
-      return [...prev, ...ok].slice(0, MAX_SCREENSHOTS);
+      if (prev.length + ok.length > maxScreenshots) setError(`אפשר להוסיף עד ${maxScreenshots} צילומי מסך`);
+      return [...prev, ...ok].slice(0, maxScreenshots);
     });
   }
 
@@ -633,6 +646,12 @@ export default function AppUploadForm({ mode = "new", targetApp }: { mode?: "new
                 title={file ? file.name : "גררו לכאן את קובץ ההתקנה, או לחצו לבחירה"}
                 hint={file ? `${(file.size / (1024 * 1024)).toFixed(1)}MB - לחצו כדי להחליף` : "APK, או קובץ ההתקנה של התוכנה"}
               />
+              {maxFileMb && (
+                <p className="mt-1.5 text-xs text-gray-500">
+                  גודל מרבי במסלול שלך: {maxFileMb}MB
+                  {bigUploadMb && <span className="text-purple-400"> · זמינה לך העלאה חודשית אחת של עד {bigUploadMb}MB (PRO MAX)</span>}
+                </p>
+              )}
               <FileKindNotice file={file} zipTarget={zipTarget} onZipTargetChange={setZipTarget} />
               {autoDetected.length > 0 && (
                 <div className="mt-1.5 flex items-start gap-1.5 text-xs text-accent">
@@ -694,7 +713,7 @@ export default function AppUploadForm({ mode = "new", targetApp }: { mode?: "new
             {!isUpdate && (
               <div>
                 <label className="mb-1.5 flex items-center gap-1.5 text-sm text-gray-400">
-                  <Images className="h-4 w-4" /> צילומי מסך (אופציונלי, עד {MAX_SCREENSHOTS})
+                  <Images className="h-4 w-4" /> צילומי מסך (אופציונלי, עד {maxScreenshots})
                 </label>
                 <DropZone
                   accept="image/*"
@@ -703,7 +722,7 @@ export default function AppUploadForm({ mode = "new", targetApp }: { mode?: "new
                   onActivate={() => { activeZone.current = "shots"; }}
                   icon={<Images className="h-6 w-6 text-primary-light" />}
                   title="גררו צילומי מסך לכאן, הדביקו (Ctrl+V), או לחצו לבחירה"
-                  hint={`${screenshots.length}/${MAX_SCREENSHOTS} - PNG / JPG / WEBP עד 5MB לתמונה`}
+                  hint={`${screenshots.length}/${maxScreenshots} - PNG / JPG / WEBP עד 5MB לתמונה`}
                 >
                   {screenshots.length > 0 && (
                     <div className="mt-2 flex flex-wrap justify-center gap-2">

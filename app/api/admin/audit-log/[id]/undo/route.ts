@@ -42,7 +42,8 @@ export async function POST(_request: Request, { params }: { params: { id: string
     case "approve_pro":
     case "reject_pro":
       if (meta.developerId) {
-        await admin.from("profiles").update({ is_pro: false, pro_status: "none" }).eq("id", meta.developerId);
+        // מי שבינתיים קיבל PRO MAX לא מאבד את ה-PRO בגלל ביטול של אישור ישן
+        await admin.from("profiles").update({ is_pro: false, pro_status: "none" }).eq("id", meta.developerId).eq("is_pro_max", false);
       }
       break;
     // ביטול נעיצה/ביטול-נעיצה (פיצ'ר 6) - מחזיר את מצב ה-pinned למה שהיה לפני הפעולה.

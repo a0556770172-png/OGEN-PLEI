@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getCurrentProfile } from "@/lib/profile";
 import { getAvatarUrl } from "@/lib/avatar";
 import { createServerSupabase } from "@/lib/supabase/server";
-import { LIMITS } from "@/lib/constants";
+import { planFor, PRO_MAX } from "@/lib/constants";
 import Link from "next/link";
 import Image from "next/image";
 import { Rocket, MessageSquareText, History, Star, User as UserIcon, ExternalLink, Coins } from "lucide-react";
@@ -19,6 +19,7 @@ import { getReferralStats } from "@/lib/referral";
 import { getFollowCounts } from "@/lib/follows";
 import { getDeveloperContributionCount, DM_UNLOCK_THRESHOLD } from "@/lib/dm-eligibility";
 import type { AppRow } from "@/types/database";
+import { getQualifiedDownloads, grantProMaxIfEarned, proMaxPatch } from "@/lib/proMax";
 
 export const dynamic = "force-dynamic";
 
@@ -77,7 +78,17 @@ export default async function ProfilePage() {
     proAdminMessage = lastProRequest?.admin_message ?? null;
   }
 
-  const plan = profile.is_pro ? LIMITS.pro : LIMITS.free;
+  // PRO MAX: מי שעוד אין לו רואה כמה הורדות מזכות נצברו. אם כבר עבר את הסף (למשל חשבון חסום
+  // שהוסר מהספירה, או בדיקה שנכשלה בזמן הורדה) - המסלול ניתן כאן.
+  let qualifiedDownloads: number | null = null;
+  if (isDeveloper && !profile.is_pro_max && profile.pro_max_status !== "revoked") {
+    qualifiedDownloads = await getQualifiedDownloads(user.id);
+    if (qualifiedDownloads !== null && qualifiedDownloads >= PRO_MAX.downloads && (await grantProMaxIfEarned(user.id, qualifiedDownloads))) {
+      Object.assign(profile, proMaxPatch("earned"));
+    }
+  }
+
+  const plan = planFor(profile);
   // שלוש הקריאות הבאות לא תלויות זו בזו - כולן צריכות רק את user.id, אז מריצים במקביל
   // במקום בזו אחר זו. dmUnlocked מחושב מקומית מ-contributionCount וה-role שכבר יש לנו ב-profile,
   // בלי לקרוא שוב ל-isDmUnlocked (שהיה שואל מה-DB את אותו profile.role וסופר שוב contributionCount).
@@ -144,6 +155,9 @@ export default async function ProfilePage() {
             apps={apps}
             points={profile.points}
             isPro={profile.is_pro}
+            isProMax={!!profile.is_pro_max}
+            bigUploadUsedAt={profile.pro_max_big_upload_used_at ?? null}
+            qualifiedDownloads={qualifiedDownloads}
             proStatus={profile.pro_status}
             proAdminMessage={proAdminMessage}
             maxApps={plan.maxApps}

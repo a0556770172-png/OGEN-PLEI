@@ -8,6 +8,7 @@ import { sanitizeUserHtml } from "@/lib/sanitizeHtml";
 import { isImagesBanned, IMAGES_BANNED_MESSAGE } from "@/lib/imageBan";
 import { validateVideoRequest, isValidVideoKey } from "@/lib/media";
 import { isAppHolder } from "@/lib/partners";
+import { screenshotLimitFor } from "@/lib/uploadQuota";
 
 // עריכת פרטי הפרסום (שם/תיאור/קטגוריה/אייקון) - הבעלים של האפליקציה בלבד, או צוות.
 // שינוי פרטים בלבד (לא קובץ) לא מאפס את הבדיקה - זה נשאר כפי שהיה (מאושר/ממתין/וכו').
@@ -91,13 +92,18 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     removedIconKey = app.icon_key;
   }
 
-  // צילומי מסך (עד 8): שלב 1 - בקשת כתובות העלאה (לא נשמר כלום עדיין);
+  // צילומי מסך (לפי מכסת המסלול): שלב 1 - בקשת כתובות העלאה (לא נשמר כלום עדיין);
   // שלב 2 - שמירת הרשימה הסופית (screenshotKeys), והסרת מה שנמחק מהאחסון.
   const screenshotUploads: { key: string; uploadUrl: string }[] = [];
   const existingShots: string[] = Array.isArray(app.screenshot_keys) ? app.screenshot_keys : [];
   let removedShots: string[] = [];
+  // מי שכבר יש לו יותר צילומים מהמכסה הנוכחית (למשל איבד PRO MAX) לא מאבד אותם בשמירה.
+  const shotLimit =
+    Array.isArray(body.screenshotUploadRequests) || Array.isArray(body.screenshotKeys)
+      ? Math.max(await screenshotLimitFor(app, profile), existingShots.length)
+      : existingShots.length;
   if (Array.isArray(body.screenshotUploadRequests)) {
-    const room = Math.max(0, 8 - existingShots.length);
+    const room = Math.max(0, shotLimit - existingShots.length);
     for (const s of body.screenshotUploadRequests.slice(0, room)) {
       if (!s?.fileName || !String(s?.contentType).startsWith("image/")) continue;
       const safeName = String(s.fileName).replace(/[^a-zA-Z0-9.\-_]/g, "_").slice(-80);
@@ -113,7 +119,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
             typeof k === "string" && !k.includes("..") && (existingShots.includes(k) || k.startsWith(`screenshots/${app.developer_id}/`))
         )
       )
-    ).slice(0, 8) as string[];
+    ).slice(0, shotLimit) as string[];
     updates.screenshot_keys = final;
     removedShots = existingShots.filter((k) => !final.includes(k));
   }

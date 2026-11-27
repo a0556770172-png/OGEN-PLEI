@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requireProfile } from "@/lib/auth-helpers";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { awardUploadPointsOnce } from "@/lib/points";
-import { LIMITS } from "@/lib/constants";
+import { planFor } from "@/lib/constants";
 import { effectiveMaxUploadMb, consumeOversizeGrant } from "@/lib/uploadQuota";
 import { notifyForApprovedApp } from "@/lib/notifications";
 import { sanitizeUserHtml } from "@/lib/sanitizeHtml";
@@ -52,10 +52,10 @@ export async function POST(request: Request) {
     partner = resolved;
   }
 
-  const plan = profile.is_pro ? LIMITS.pro : LIMITS.free;
+  const plan = planFor(profile);
   // תקרת הגודל האפקטיבית - כוללת הרשאת גודל חד-פעמית שאדמין נתן (size_override_mb) וגם
   // קרדיט חריגת 150MB שנצבר מהפניות (ראו lib/uploadQuota.ts).
-  const effectiveMaxMb = effectiveMaxUploadMb(profile, plan.maxFileMb);
+  const effectiveMaxMb = effectiveMaxUploadMb(profile, plan.maxFileMb, { privateUpload: true });
   const maxBytes = effectiveMaxMb * 1024 * 1024;
   if (fileSize > maxBytes) {
     return NextResponse.json({ error: `גודל הקובץ חורג מהמותר (מקסימום ${effectiveMaxMb}MB)` }, { status: 400 });
@@ -77,11 +77,11 @@ export async function POST(request: Request) {
   // (וגם צוות פיקוח שהוא לא מנהל בפועל) עדיין עוברים את תור הבדיקה הרגיל כרגיל.
   const initialStatus = profile.role === "admin" ? "approved" : "pending";
 
-  // צילומי מסך: רק מפתחות שייכים למעלה עצמו (screenshots/<userId>/...), עד 8.
+  // צילומי מסך: רק מפתחות שייכים למעלה עצמו (screenshots/<userId>/...), לפי מכסת המסלול.
   const validScreenshotKeys: string[] = Array.isArray(screenshotKeys)
     ? screenshotKeys
         .filter((k: unknown) => typeof k === "string" && k.startsWith(`screenshots/${user.id}/`) && !k.includes(".."))
-        .slice(0, 8)
+        .slice(0, plan.maxScreenshots)
     : [];
 
   // משתמש חסום מהעלאת תמונות: לא צילומי מסך ולא אייקון ידני (אייקון שחולץ אוטומטית מה-APK מותר)
@@ -145,7 +145,7 @@ export async function POST(request: Request) {
   }
 
   // אם הקובץ חרג מהמכסה הרגילה - "שורפים" הרשאה אחת (קודם קרדיט הפניה, ואז הרשאת אדמין).
-  await consumeOversizeGrant(profile, fileSize, plan.maxFileMb);
+  await consumeOversizeGrant(profile, fileSize, plan.maxFileMb, { privateUpload: true });
 
   // חשוב במיוחד כשמנהל מעלה ומאושר מיידית: בלי זה, הפרופיל הציבורי שלו (/users/[id]) יכול
   // להציג עותק ישן מה-Router Cache של Next.js ולא להראות את מה שהוא בדיוק העלה.

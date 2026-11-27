@@ -11,6 +11,7 @@ export interface SiteReviewRow {
   created_at: string;
   role: string;
   isPro: boolean;
+  isProMax: boolean;
   hidden: boolean;
   autoHidden: boolean;
   moderationReason: string | null;
@@ -34,7 +35,7 @@ async function loadSiteReviews(opts: { includeHidden?: boolean } = {}): Promise<
   const admin = createAdminSupabase();
   let q = admin
     .from("site_reviews")
-    .select("id, rating, comment, hidden, auto_hidden, moderation_reason, created_at, user:profiles!site_reviews_user_id_fkey(username, avatar_key, role, is_pro)")
+    .select("id, rating, comment, hidden, auto_hidden, moderation_reason, created_at, user:profiles!site_reviews_user_id_fkey(username, avatar_key, role, is_pro, is_pro_max)")
     .order("created_at", { ascending: false })
     .limit(300);
   if (!opts.includeHidden) q = q.eq("hidden", false);
@@ -68,6 +69,7 @@ async function loadSiteReviews(opts: { includeHidden?: boolean } = {}): Promise<
       created_at: r.created_at,
       role: r.user?.role ?? "user",
       isPro: !!r.user?.is_pro,
+      isProMax: !!r.user?.is_pro_max,
       hidden: !!r.hidden,
       autoHidden: !!r.auto_hidden,
       moderationReason: r.moderation_reason ?? null,

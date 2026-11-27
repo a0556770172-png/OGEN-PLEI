@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, Loader2, HardDrive, X, Infinity as InfinityIcon } from "lucide-react";
 import type { Profile } from "@/types/database";
+import { planFor, planName } from "@/lib/constants";
 
 // טאב "הרשאות גודל" - מנהל בפועל וגם צוות פיקוח יכולים לתת למשתמש ספציפי הרשאה חד-פעמית
 // להעלות אפליקציה/תוכנה אחת בגודל חריג (מעבר למכסה הרגילה - 30MB בחשבון רגיל, 100MB ב-PRO).
@@ -169,7 +170,7 @@ export default function SizeOverridePanel({ profiles, isAdmin = true, selfId }: 
                   <div className="font-bold text-white">{p.username}{p.id === selfId && <span className="ms-1.5 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold text-primary-light">אתה</span>}</div>
                   <div className="text-xs text-gray-500">{p.email}</div>
                 </td>
-                <td className="px-4 py-3 text-xs text-gray-400">{p.is_pro ? "PRO (100MB)" : "רגיל (30MB)"}</td>
+                <td className="px-4 py-3 text-xs text-gray-400">{`${planName(p)} (${planFor(p).maxFileMb}MB)`}</td>
                 <td className="px-4 py-3">
                   {p.size_override_mb ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-2.5 py-1 text-xs font-bold text-gold">

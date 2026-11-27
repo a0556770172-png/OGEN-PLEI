@@ -7,6 +7,7 @@ import ScreenshotsEditor from "@/components/ScreenshotsEditor";
 import { putToR2 } from "@/lib/uploadHelpers";
 import { screenshotUrl } from "@/lib/appPath";
 import type { AppRow } from "@/types/database";
+import { planFor } from "@/lib/constants";
 
 interface BannedUser {
   id: string;
@@ -266,7 +267,12 @@ export default function ImagesManagerPanel({ apps }: { apps: AppRow[] }) {
               {open && (
                 <div className="flex flex-col gap-4 border-t border-border p-4">
                   <IconEditor app={app} />
-                  <ScreenshotsEditor appId={app.id} initialKeys={app.screenshot_keys ?? []} initialVideoKey={app.video_key ?? null} />
+                  <ScreenshotsEditor
+                    appId={app.id}
+                    initialKeys={app.screenshot_keys ?? []}
+                    initialVideoKey={app.video_key ?? null}
+                    maxScreenshots={planFor(app.source === "public_suggestion" ? null : (app.developer as any)).maxScreenshots}
+                  />
                 </div>
               )}
             </div>

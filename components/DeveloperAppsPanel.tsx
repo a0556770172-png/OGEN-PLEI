@@ -2,11 +2,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, Star, LayoutGrid, Crown, Pencil, PauseCircle, PlayCircle, Loader2, User, Users } from "lucide-react";
+import { Plus, Star, LayoutGrid, Crown, Gem, Pencil, PauseCircle, PlayCircle, Loader2, User, Users } from "lucide-react";
 import StatusBadge from "@/components/StatusBadge";
 import ProRequestButton from "@/components/ProRequestButton";
 import DeleteAppButton from "@/components/DeleteAppButton";
 import type { AppRow, ProStatus } from "@/types/database";
+import ProMaxCard from "./ProMaxCard";
+import { planName } from "@/lib/constants";
 
 const MAX_FREE_PAUSE_DAYS = 3;
 
@@ -97,6 +99,9 @@ export default function DeveloperAppsPanel({
   apps,
   points,
   isPro,
+  isProMax,
+  bigUploadUsedAt,
+  qualifiedDownloads,
   proStatus,
   proAdminMessage,
   maxApps,
@@ -106,6 +111,9 @@ export default function DeveloperAppsPanel({
   apps: AppRow[];
   points: number;
   isPro: boolean;
+  isProMax: boolean;
+  bigUploadUsedAt: string | null;
+  qualifiedDownloads: number | null;
   proStatus: ProStatus;
   proAdminMessage?: string | null;
   maxApps: number;
@@ -150,14 +158,18 @@ export default function DeveloperAppsPanel({
           </div>
         </div>
         <div className="card flex items-center gap-4 p-5">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent/15 text-accent"><Crown className="h-5 w-5" /></div>
+          <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${isProMax ? "bg-purple-500/15 text-purple-400" : "bg-accent/15 text-accent"}`}>
+            {isProMax ? <Gem className="h-5 w-5" /> : <Crown className="h-5 w-5" />}
+          </div>
           <div className="flex-1">
             <p className="text-xs text-gray-500">מסלול</p>
-            <p className="mb-1 text-xl font-black">{isPro ? "PRO" : "רגיל"}</p>
-            <ProRequestButton proStatus={proStatus} adminMessage={proAdminMessage} />
+            <p className={`mb-1 text-xl font-black ${isProMax ? "text-purple-400" : ""}`}>{planName({ is_pro: isPro, is_pro_max: isProMax })}</p>
+            {!isProMax && <ProRequestButton proStatus={proStatus} adminMessage={proAdminMessage} />}
           </div>
         </div>
       </div>
+
+      <ProMaxCard isProMax={isProMax} bigUploadUsedAt={bigUploadUsedAt} qualifiedDownloads={qualifiedDownloads} />
 
       <div className="flex flex-col gap-4">
         <h3 className="text-lg font-bold">האפליקציות והתוכנות שלי</h3>

@@ -1,8 +1,9 @@
 "use client";
 import { useRef, useState } from "react";
 import Image from "next/image";
-import { Star, BadgeCheck, Heart, ChevronLeft, ChevronRight, User as UserIcon, Crown, Package } from "lucide-react";
+import { Star, BadgeCheck, Heart, ChevronLeft, ChevronRight, User as UserIcon, Package } from "lucide-react";
 import type { SiteReviewRow } from "@/lib/siteReviews";
+import { PlanIcon } from "@/components/PlanBadge";
 
 function dateLabel(iso: string) {
   return new Date(iso).toLocaleDateString("he-IL");
@@ -44,7 +45,7 @@ function ReviewCard({
         <img src="/logo.svg" alt="" className="h-6 w-6 shrink-0" />
         <div className="min-w-0 flex-1 text-right">
           <p className="flex items-center justify-end gap-1.5 truncate font-bold text-white">
-            {r.isPro && <Crown className="h-3.5 w-3.5 text-gold" />}
+            <PlanIcon isPro={r.isPro} isProMax={r.isProMax} />
             {(r.role === "developer" || r.role === "admin") && <Package className="h-3.5 w-3.5 text-accent" />}
             {r.username}
           </p>

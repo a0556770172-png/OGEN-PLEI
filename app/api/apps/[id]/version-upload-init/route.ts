@@ -38,9 +38,9 @@ export async function POST(request: Request, { params }: { params: { id: string 
 
   // מכסת הגודל: של מי שמעלה אם הוא הבעלים/השותף, ואם צוות עורך של מישהו אחר - של בעל האפליקציה
   // (או של הצוות עצמו, אם התקרה שלו גבוהה יותר - למשל הרשאת חריגה של עד 1GB שנתן לעצמו).
-  const { profile: quotaProfile, baseMaxMb } = await quotaProfileFor(app, profile);
+  const { profile: quotaProfile, baseMaxMb, privateUpload } = await quotaProfileFor(app, profile);
   // תקרה אפקטיבית - כוללת הרשאת גודל חד-פעמית שאדמין נתן וקרדיט חריגת 150MB מהפניות.
-  const effectiveMaxMb = effectiveMaxUploadMb(quotaProfile, baseMaxMb);
+  const effectiveMaxMb = effectiveMaxUploadMb(quotaProfile, baseMaxMb, { privateUpload });
   const maxBytes = effectiveMaxMb * 1024 * 1024;
   if (fileSize > maxBytes) {
     return NextResponse.json({ error: `גודל הקובץ חורג מהמותר (מקסימום ${effectiveMaxMb}MB)` }, { status: 400 });

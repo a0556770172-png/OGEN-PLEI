@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireProfile } from "@/lib/auth-helpers";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { createUploadUrl, BUCKETS } from "@/lib/r2";
-import { LIMITS } from "@/lib/constants";
+import { planFor } from "@/lib/constants";
 import { effectiveMaxUploadMb } from "@/lib/uploadQuota";
 import { isImagesBanned, IMAGES_BANNED_MESSAGE } from "@/lib/imageBan";
 import { validateVideoRequest, isValidVideoKey } from "@/lib/media";
@@ -47,10 +47,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: IMAGES_BANNED_MESSAGE }, { status: 403 });
   }
 
-  const plan = profile.is_pro ? LIMITS.pro : LIMITS.free;
+  const plan = planFor(profile);
   // תקרת הגודל האפקטיבית - כוללת הרשאת גודל חד-פעמית שאדמין נתן (size_override_mb) וגם
   // קרדיט חריגת 150MB שנצבר מהפניות. חייבים לבדוק כבר כאן, לפני יצירת קישור ההעלאה.
-  const effectiveMaxMb = effectiveMaxUploadMb(profile, plan.maxFileMb);
+  const effectiveMaxMb = effectiveMaxUploadMb(profile, plan.maxFileMb, { privateUpload: true });
   const maxBytes = effectiveMaxMb * 1024 * 1024;
   if (fileSize > maxBytes) {
     return NextResponse.json({ error: `גודל הקובץ חורג מהמותר (מקסימום ${effectiveMaxMb}MB)` }, { status: 400 });
@@ -78,10 +78,10 @@ export async function POST(request: Request) {
     iconUploadUrl = await createUploadUrl(BUCKETS.assets, iconKey, iconContentType);
   }
 
-  // צילומי מסך (עד 8) - נשמרים בדלי ה-assets ומוצגים בעמוד האפליקציה.
+  // צילומי מסך (לפי מכסת המסלול) - נשמרים בדלי ה-assets ומוצגים בעמוד האפליקציה.
   const screenshotUploads: { key: string; uploadUrl: string }[] = [];
   if (Array.isArray(screenshots)) {
-    for (const s of screenshots.slice(0, 8)) {
+    for (const s of screenshots.slice(0, plan.maxScreenshots)) {
       if (!s?.fileName || !s?.contentType || !String(s.contentType).startsWith("image/")) continue;
       const key = `screenshots/${user.id}/${crypto.randomUUID()}-${sanitize(s.fileName)}`;
       screenshotUploads.push({ key, uploadUrl: await createUploadUrl(BUCKETS.assets, key, s.contentType) });

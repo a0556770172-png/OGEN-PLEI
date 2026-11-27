@@ -2,9 +2,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Search, ShieldCheck, Package, Crown, User as UserIcon, Wifi, Coins, Loader2 } from "lucide-react";
+import { Search, ShieldCheck, Package, User as UserIcon, Wifi, Coins, Loader2 } from "lucide-react";
 import type { PublicUserSummary } from "@/lib/users-data";
 import { useVisibleInterval } from "@/lib/useVisibleInterval";
+import { PlanBadge } from "@/components/PlanBadge";
 
 const ONLINE_THRESHOLD_MS = 5 * 60 * 1000;
 const POLL_MS = 60 * 1000;
@@ -166,9 +167,7 @@ export default function UsersDirectoryList({ users: initialUsers, total: initial
                   {(u.role === "developer" || u.role === "admin") && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-xs font-bold text-accent"><Package className="h-3 w-3" /> מפתח · {u.appsCount} אפליקציות/תוכנות</span>
                   )}
-                  {u.is_pro && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-xs font-bold text-gold"><Crown className="h-3 w-3" /> PRO</span>
-                  )}
+                  <PlanBadge isPro={u.is_pro} isProMax={u.is_pro_max} small />
                   <span className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-xs font-bold text-gold"><Coins className="h-3 w-3" /> {u.points.toLocaleString("he-IL")}</span>
                 </div>
                 <p className="mt-1 text-xs text-gray-500">

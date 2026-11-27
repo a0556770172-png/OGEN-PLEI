@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Download, Check, X, Loader2, User, HardDrive, ArrowLeft, Sparkles, Repeat, Smartphone, Monitor } from "lucide-react";
+import { Download, Check, X, Loader2, User, HardDrive, ArrowLeft, Sparkles, Repeat, Smartphone, Monitor, Gem } from "lucide-react";
 import { formatFileSize } from "@/lib/format";
 import { detectFileKind } from "@/lib/fileKind";
 import { useApprovalReminder } from "./ApprovalReminder";
@@ -18,7 +18,7 @@ type Proposal = {
   name: string | null;
   platform_override: "apk" | "software" | null;
   created_at: string;
-  uploader?: { username: string } | null;
+  uploader?: { username: string; is_pro_max?: boolean } | null;
   app?: {
     id: string;
     name: string;
@@ -125,6 +125,11 @@ export default function VersionProposalsQueue() {
                     </span>
                   ) : (
                     <span className="rounded-full bg-surface2 px-2 py-0.5 text-[11px] font-bold text-gray-400">עדכון של הבעלים</span>
+                  )}
+                  {p.kind === "owner" && p.uploader?.is_pro_max && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-purple-500/15 px-2 py-0.5 text-[11px] font-bold text-purple-400">
+                      <Gem className="h-3 w-3" /> קדימות PRO MAX
+                    </span>
                   )}
                   <span className="inline-flex items-center gap-1 rounded-full bg-surface2 px-2 py-0.5 text-[11px] text-gray-400">
                     {isApkFile ? <Smartphone className="h-3 w-3" /> : <Monitor className="h-3 w-3" />} {isApkFile ? "אפליקציות" : "תוכנות"}

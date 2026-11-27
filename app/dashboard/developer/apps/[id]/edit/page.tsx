@@ -8,6 +8,7 @@ import { isAppHolder } from "@/lib/partners";
 import EditAppForm from "@/components/EditAppForm";
 import { getCategoriesServer } from "@/lib/categories";
 import type { AppRow } from "@/types/database";
+import { bigUploadAvailable, PRO_MAX } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
 
@@ -23,10 +24,10 @@ export default async function EditAppPage({ params }: { params: { id: string } }
   const admin = createAdminSupabase();
   const { data } = await admin
     .from("apps")
-    .select("*, developer:profiles!apps_developer_id_fkey(username, is_pro), partner:profiles!apps_partner_id_fkey(username)")
+    .select("*, developer:profiles!apps_developer_id_fkey(username, is_pro, is_pro_max, pro_max_big_upload_used_at), partner:profiles!apps_partner_id_fkey(username)")
     .eq("id", params.id)
     .single();
-  const app = data as (AppRow & { developer?: { username: string; is_pro: boolean }; partner?: { username: string } | null }) | null;
+  const app = data as (AppRow & { developer?: { username: string; is_pro: boolean; is_pro_max: boolean; pro_max_big_upload_used_at: string | null }; partner?: { username: string } | null }) | null;
 
   if (!app) notFound();
 
@@ -57,7 +58,8 @@ export default async function EditAppPage({ params }: { params: { id: string } }
 
   const categories = await getCategoriesServer();
   // מכסת גודל הקובץ לגרסה חדשה נגזרת מהתוכנית של בעל האפליקציה, לא של העורך.
-  const ownerIsPro = isOwner ? profile.is_pro : !!app.developer?.is_pro;
+  const ownerPlan = isOwner ? profile : app.developer;
+  const bigUploadMb = app.source !== "public_suggestion" && ownerPlan && bigUploadAvailable(ownerPlan) ? PRO_MAX.bigUploadMb : null;
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -76,7 +78,8 @@ export default async function EditAppPage({ params }: { params: { id: string } }
       )}
       <EditAppForm
         app={app}
-        isPro={ownerIsPro}
+        ownerPlan={{ is_pro: ownerPlan?.is_pro, is_pro_max: ownerPlan?.is_pro_max }}
+        bigUploadMb={bigUploadMb}
         categories={categories}
         isStaffUser={staff}
         leavePartnerOf={iAmPartner ? (app.developer?.username ?? "הבעלים") : null}

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { cachedJson, invalidateJson } from "@/lib/clientSession";
 import { useVisibleInterval } from "@/lib/useVisibleInterval";
-import { Bell, MessageCircle, Siren, Package, Sparkles, Lightbulb, Users, ShieldAlert, KeyRound, CheckCheck, AlertTriangle, ServerCrash } from "lucide-react";
+import { Bell, MessageCircle, Siren, Package, Sparkles, Lightbulb, Users, ShieldAlert, KeyRound, CheckCheck, AlertTriangle, ServerCrash, Gem } from "lucide-react";
 
 type Conversation = { type: "ticket" | "council"; id: string; title: string; unreadCount: number };
 type FeedItem = { id: string; kind: string; title: string; body: string; url: string | null; seen_at: string | null; created_at: string };
@@ -152,7 +152,9 @@ export default function NotificationBell({
                     f.seen_at ? "text-gray-400" : "text-gray-200"
                   }`}
                 >
-                  {f.kind === "new_public" ? (
+                  {f.kind === "pro_max" || f.kind === "site_update" ? (
+                    <Gem className="mt-0.5 h-4 w-4 shrink-0 text-purple-400" />
+                  ) : f.kind === "new_public" ? (
                     <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
                   ) : f.kind === "forum_post" || f.kind === "forum_reply" ? (
                     <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-gold" />

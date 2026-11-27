@@ -1,13 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Download, Check, X, Archive, Trash2, Loader2, User, HardDrive, ShieldQuestion, CheckCircle2, XCircle, ImageOff, MessageSquarePlus, FolderInput, Search, Pin, PinOff, Smartphone, Monitor } from "lucide-react";
+import { Download, Check, X, Archive, Trash2, Loader2, User, HardDrive, ShieldQuestion, CheckCircle2, XCircle, ImageOff, MessageSquarePlus, FolderInput, Search, Pin, PinOff, Smartphone, Monitor, Gem } from "lucide-react";
 import type { AppRow, Category } from "@/types/database";
 import StatusBadge from "./StatusBadge";
 import { formatFileSize } from "@/lib/format";
 import { isApk } from "./AppGrid";
 import AppSourceTag from "./AppSourceTag";
 import { useApprovalReminder } from "./ApprovalReminder";
+import { hasReviewPriority } from "@/lib/reviewPriority";
 
 type VerifyResult = { status: string; visibleToPublic: boolean; updatedAt: string | null } | { error: string };
 
@@ -194,6 +195,11 @@ export default function ReviewQueue({
                 <h3 className="font-bold text-white">{app.name}</h3>
                 <StatusBadge status={app.status} />
                 <AppSourceTag source={app.source} />
+                {app.status === "pending" && hasReviewPriority(app) && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-purple-500/15 px-2 py-0.5 text-[11px] font-bold text-purple-400">
+                    <Gem className="h-3 w-3" /> קדימות PRO MAX
+                  </span>
+                )}
                 {!app.icon_key && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-[11px] font-bold text-gold">
                     <ImageOff className="h-3 w-3" /> אין אייקון

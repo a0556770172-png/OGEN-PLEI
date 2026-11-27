@@ -4,7 +4,7 @@ import { getCategoriesServer } from "./categories";
 import { getUserAppUpdates } from "./updates";
 import { getSiteSettingsServer } from "./settings";
 import { DEFAULT_SITE_RULES_HTML } from "./siteRulesDefault";
-import { LIMITS, MAX_SUGGESTION_MB, REFERRAL } from "./constants";
+import { LIMITS, MAX_SUGGESTION_MB, REFERRAL, PRO_MAX, planFor, planName } from "./constants";
 import { absoluteUrl } from "./siteUrl";
 import type { Profile } from "@/types/database";
 
@@ -583,13 +583,14 @@ export async function executeTool(name: string, rawArgs: any, ctx: ToolContext):
       const p = ctx.profile;
       const { count: activeApps } = await admin.from("apps").select("id", { count: "exact", head: true }).eq("developer_id", p.id).neq("status", "archived");
       const { count: referred } = await admin.from("referral_events").select("id", { count: "exact", head: true }).eq("referrer_id", p.id).eq("status", "rewarded");
-      const plan = p.is_pro ? LIMITS.pro : LIMITS.free;
+      const plan = planFor(p);
       return {
         result: {
           username: p.username,
-          role: ctx.isStaff ? "צוות" : ctx.isDeveloper ? (p.is_pro ? "מפתח PRO" : "מפתח") : "משתמש רגיל",
+          role: ctx.isStaff ? "צוות" : ctx.isDeveloper ? (p.is_pro ? `מפתח ${planName(p)}` : "מפתח") : "משתמש רגיל",
           points: p.points,
           is_pro: p.is_pro,
+          is_pro_max: !!p.is_pro_max,
           points_to_pro: p.is_pro ? 0 : Math.max(0, 300 - (p.points ?? 0)),
           active_apps: activeApps ?? 0,
           max_apps: plan.maxApps,
@@ -607,6 +608,7 @@ export async function executeTool(name: string, rawArgs: any, ctx: ToolContext):
       const facts = [
         `מכסות מפתח רגיל: עד ${LIMITS.free.maxApps} אפליקציות, עד ${LIMITS.free.maxFileMb}MB. PRO: עד ${LIMITS.pro.maxApps} / ${LIMITS.pro.maxFileMb}MB. הצעה ציבורית: עד ${MAX_SUGGESTION_MB}MB.`,
         `מוניטין: +10 אפליקציה פרטית שאושרה, +5 הצעה ציבורית שאושרה, +2 להורדה (עד 10/יום), +${REFERRAL.referrerPoints} הפניה מוצלחת. PRO אוטומטי ב-300.`,
+        `מסלול PRO MAX (מעל PRO): עד ${LIMITS.proMax.maxApps} אפליקציות, ${LIMITS.proMax.maxFileMb}MB לקובץ, העלאה פרטית אחת של עד ${PRO_MAX.bigUploadMb}MB בכל ${PRO_MAX.bigUploadEveryDays} יום, ${LIMITS.proMax.maxScreenshots} צילומי מסך, קדימות בבדיקה, סימון יהלום סגול. אוטומטי ב-${PRO_MAX.downloads} הורדות מאפליקציות פרטיות (רק של משתמשים אחרים, עד ${PRO_MAX.perUserCap} לכל משתמש בכל אפליקציה; בשיתופית מתחלק בין השותפים). אי אפשר להשיג אותו במוניטין או בתרומה.`,
         `הפניות: /?ref=שם-המשתמש. מפנה +${REFERRAL.referrerPoints} מוניטין + קרדיט ${REFERRAL.sizeOverrideMb}MB, מצטרף +${REFERRAL.joinerPoints}. עד ${REFERRAL.dailyRewardCap}/יום.`,
         `העלאה פרטית: דרך /profile (חשבון מפתח). הצעה ציבורית: דרך /suggest-app (כל משתמש). תמיכה: /support.`
       ].join("\n");

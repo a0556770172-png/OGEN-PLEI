@@ -1,14 +1,17 @@
 import { createAdminSupabase } from "./supabase/admin";
 import type { AppRow, Profile, ProRequest, UserDeletionRequest, BanAppeal, ReferralEvent } from "@/types/database";
+import { hasReviewPriority } from "./reviewPriority";
 
 export async function getReviewQueueApps(): Promise<AppRow[]> {
   const admin = createAdminSupabase();
   const { data } = await admin
     .from("apps")
-    .select("*, developer:profiles!apps_developer_id_fkey(username, email), partner:profiles!apps_partner_id_fkey(username)")
+    .select("*, developer:profiles!apps_developer_id_fkey(username, email, is_pro_max), partner:profiles!apps_partner_id_fkey(username, is_pro_max)")
     .in("status", ["pending"])
     .order("created_at", { ascending: true });
-  return (data as unknown as AppRow[]) ?? [];
+  // קדימות בבדיקה ל-PRO MAX: ההעלאות הפרטיות שלהם ראשונות, ובתוך כל קבוצה לפי סדר ההגעה.
+  const apps = (data as unknown as AppRow[]) ?? [];
+  return apps.sort((a, b) => Number(hasReviewPriority(b)) - Number(hasReviewPriority(a)));
 }
 
 // עמודות apps בלי description_html (פוסט הפרסום המלא) - הוא לא נחוץ ברשימות הניהול
@@ -27,7 +30,7 @@ export async function getAllAppsForAdmin(): Promise<AppRow[]> {
   for (;;) {
     const { data } = await admin
       .from("apps")
-      .select(`${ADMIN_APP_COLUMNS}, developer:profiles!apps_developer_id_fkey(username, email), partner:profiles!apps_partner_id_fkey(username)`)
+      .select(`${ADMIN_APP_COLUMNS}, developer:profiles!apps_developer_id_fkey(username, email, is_pro_max), partner:profiles!apps_partner_id_fkey(username)`)
       .order("created_at", { ascending: false })
       .range(from, from + PAGE_SIZE - 1);
     if (!data || data.length === 0) break;

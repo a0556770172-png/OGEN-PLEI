@@ -13,6 +13,11 @@ export interface Profile {
   avatar_key: string | null;
   is_pro: boolean;
   pro_status: ProStatus;
+  // מסלול PRO MAX (מיגרציה 0085). status: earned = לפי הורדות, granted = ניתן ע"י מנהל,
+  // revoked = הוסר ע"י מנהל (לא יינתן שוב אוטומטית).
+  is_pro_max: boolean;
+  pro_max_status: "none" | "earned" | "granted" | "revoked";
+  pro_max_big_upload_used_at: string | null;
   points: number;
   banned: boolean;
   ban_reason: string | null;

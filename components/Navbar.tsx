@@ -13,6 +13,8 @@ import AppearanceMenu from "@/components/AppearanceMenu";
 import PushNotificationsSetup from "@/components/PushNotificationsSetup";
 import NotificationBell from "@/components/NotificationBell";
 import { getMe, onMeChange, refreshMe, cachedJson, invalidateJson } from "@/lib/clientSession";
+import { PlanIcon } from "@/components/PlanBadge";
+import { planName } from "@/lib/constants";
 
 // "ביקור אחרון" מעודכן לכל היותר פעם בדקה (ולא בכל ניווט), וכתובת תמונת הפרופיל נשמרת לכמה דקות.
 let lastBeat = 0;
@@ -145,7 +147,9 @@ export default function Navbar() {
                 <span>
                   שלום, <span className="font-bold text-white">{profile.username}</span>
                   {profile.role === "developer" && (
-                    <span className="ms-1 text-xs text-primary-light">({profile.is_pro ? "PRO" : "רגיל"})</span>
+                    <span className={`ms-1 inline-flex items-center gap-1 text-xs ${profile.is_pro_max ? "text-purple-400" : "text-primary-light"}`}>
+                      {profile.is_pro_max && <PlanIcon isProMax className="h-3 w-3" />}({planName(profile)})
+                    </span>
                   )}
                 </span>
               </Link>

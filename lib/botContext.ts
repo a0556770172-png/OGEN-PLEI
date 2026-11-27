@@ -1,5 +1,5 @@
 import { createAdminSupabase } from "./supabase/admin";
-import { LIMITS, REFERRAL } from "./constants";
+import { REFERRAL, planFor, planName } from "./constants";
 import { LIKE_UNLOCK_THRESHOLD, COMMENT_UNLOCK_THRESHOLD, COMMENT_UNLOCK_POINTS, getUploadedAppsCount } from "./engagement-eligibility";
 import { DM_UNLOCK_THRESHOLD, getDeveloperContributionCount } from "./dm-eligibility";
 import type { Profile } from "@/types/database";
@@ -40,11 +40,11 @@ export async function buildBotUserContext(profile: Profile): Promise<BotUserCont
   const uploadedForLikeComment = activeApps;
 
   const points = profile.points ?? 0;
-  const plan = profile.is_pro ? LIMITS.pro : LIMITS.free;
+  const plan = planFor(profile);
 
   const lines: string[] = [
     `שם משתמש: ${profile.username}`,
-    `תפקיד: ${isStaff ? "צוות (מנהל/פיקוח)" : isDeveloper ? (profile.is_pro ? "מפתח PRO" : "מפתח רגיל") : "משתמש רגיל"}`,
+    `תפקיד: ${isStaff ? "צוות (מנהל/פיקוח)" : isDeveloper ? (profile.is_pro ? `מפתח ${planName(profile)}` : "מפתח רגיל") : "משתמש רגיל"}`,
     `מוניטין: ${points}`,
     `אפליקציות פעילות שהעלה: ${activeApps ?? 0} (מתוך ${plan.maxApps} מותרות)`
   ];

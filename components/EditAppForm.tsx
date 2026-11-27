@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { Save, UploadCloud, Loader2, AlertCircle, CheckCircle2, Image as ImageIcon, FileArchive, ShieldCheck, LogOut } from "lucide-react";
 import RichTextEditor from "@/components/RichTextEditor";
 import StatusBadge from "@/components/StatusBadge";
-import { LIMITS } from "@/lib/constants";
+import { planFor } from "@/lib/constants";
 import { putToR2 } from "@/lib/uploadHelpers";
 import type { AppRow, Category } from "@/types/database";
 import FileKindNotice from "./FileKindNotice";
@@ -13,13 +13,17 @@ import ScreenshotsEditor from "./ScreenshotsEditor";
 
 export default function EditAppForm({
   app,
-  isPro,
+  ownerPlan,
+  bigUploadMb = null,
   categories,
   isStaffUser = false,
   leavePartnerOf = null
 }: {
   app: AppRow;
-  isPro: boolean;
+  // המסלול של בעל האפליקציה (או של העורך כשהוא בעלים/שותף).
+  ownerPlan: { is_pro?: boolean | null; is_pro_max?: boolean | null };
+  // ההעלאה החודשית הגדולה של PRO MAX, כשהיא זמינה.
+  bigUploadMb?: number | null;
   categories: Category[];
   // צוות (מנהל/פיקוח) - רואה כלים נוספים: אופליין/אונליין ו"מותאם נטפרי".
   isStaffUser?: boolean;
@@ -130,7 +134,7 @@ export default function EditAppForm({
     }
   }
 
-  const plan = isPro ? LIMITS.pro : LIMITS.free;
+  const plan = planFor(ownerPlan);
 
   // --- עזיבת שותפות (רק לשותף באפליקציה שיתופית) ---
   const [leaving, setLeaving] = useState(false);
@@ -254,7 +258,12 @@ export default function EditAppForm({
         </button>
       </motion.form>
 
-      <ScreenshotsEditor appId={app.id} initialKeys={app.screenshot_keys ?? []} initialVideoKey={app.video_key ?? null} />
+      <ScreenshotsEditor
+        appId={app.id}
+        initialKeys={app.screenshot_keys ?? []}
+        initialVideoKey={app.video_key ?? null}
+        maxScreenshots={app.source === "public_suggestion" ? planFor(null).maxScreenshots : plan.maxScreenshots}
+      />
 
       <motion.form
         initial={{ opacity: 0, y: 12 }}
@@ -288,6 +297,7 @@ export default function EditAppForm({
           <div>
             <label className="mb-1.5 flex items-center gap-1.5 text-sm text-gray-400"><FileArchive className="h-4 w-4" /> קובץ חדש (עד {plan.maxFileMb}MB)</label>
             <input type="file" onChange={(e) => setVersionFile(e.target.files?.[0] ?? null)} className="input-field file:ms-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-[#fff]" />
+            {bigUploadMb && <p className="mt-1.5 text-xs text-purple-400">זמינה העלאה חודשית אחת של עד {bigUploadMb}MB (PRO MAX)</p>}
             <FileKindNotice file={versionFile} zipTarget={versionZipTarget} onZipTargetChange={setVersionZipTarget} />
           </div>
         </div>

@@ -6,8 +6,8 @@ import DropZone from "@/components/DropZone";
 import { putToR2 } from "@/lib/uploadHelpers";
 import { screenshotUrl } from "@/lib/appPath";
 import { MAX_VIDEO_MB, MAX_VIDEO_BYTES, isAllowedVideoType } from "@/lib/media";
+import { LIMITS } from "@/lib/constants";
 
-const MAX_SCREENSHOTS = 8;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 function Thumb({ src, alt, onRemove, isNew }: { src: string; alt: string; onRemove: () => void; isNew?: boolean }) {
@@ -44,11 +44,14 @@ function NewThumb({ file, onRemove }: { file: File; onRemove: () => void }) {
 export default function ScreenshotsEditor({
   appId,
   initialKeys,
-  initialVideoKey = null
+  initialVideoKey = null,
+  maxScreenshots = LIMITS.free.maxScreenshots
 }: {
   appId: string;
   initialKeys: string[];
   initialVideoKey?: string | null;
+  // לפי המסלול של בעל האפליקציה (השרת אוכף שוב). צילומים קיימים מעבר למכסה נשמרים.
+  maxScreenshots?: number;
 }) {
   const router = useRouter();
   const [keys, setKeys] = useState<string[]>(initialKeys);
@@ -124,8 +127,8 @@ export default function ScreenshotsEditor({
     else if (ok.length < images.length) setError("חלק מהתמונות גדולות מדי (מקסימום 5MB לתמונה) ולא נוספו");
     else setError("");
     setNewFiles((prev) => {
-      const room = Math.max(0, MAX_SCREENSHOTS - keys.length - prev.length);
-      if (ok.length > room) setError(`אפשר להחזיק עד ${MAX_SCREENSHOTS} צילומי מסך`);
+      const room = Math.max(0, maxScreenshots - keys.length - prev.length);
+      if (ok.length > room) setError(`אפשר להחזיק עד ${maxScreenshots} צילומי מסך`);
       return [...prev, ...ok.slice(0, room)];
     });
   }
@@ -225,7 +228,7 @@ export default function ScreenshotsEditor({
           onFiles={addFiles}
           icon={<Images className="h-6 w-6 text-primary-light" />}
           title="גררו צילומי מסך לכאן, הדביקו (Ctrl+V), או לחצו לבחירה"
-          hint={`${total}/${MAX_SCREENSHOTS} - PNG / JPG / WEBP עד 5MB לתמונה`}
+          hint={`${total}/${maxScreenshots} - PNG / JPG / WEBP עד 5MB לתמונה`}
         >
           {total > 0 && (
             <div className="mt-2 flex flex-wrap justify-center gap-2">

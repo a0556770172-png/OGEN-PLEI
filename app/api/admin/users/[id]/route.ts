@@ -4,6 +4,7 @@ import { createAdminSupabase } from "@/lib/supabase/admin";
 import { deleteUserCompletely } from "@/lib/user-deletion";
 import { logAudit } from "@/lib/audit";
 import { addPoints } from "@/lib/points";
+import { proMaxPatch, notifyProMaxGranted } from "@/lib/proMax";
 
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
   const result = await requireProfile();
@@ -29,7 +30,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   // תקרה נמוכה יותר (1GB), שנאכפת בהמשך למטה. מנהל בפועל ללא הגבלה.
   const adminOnlyActions = [
     "promote_moderator", "demote_moderator", "make_pro", "remove_pro", "grant_attachments", "revoke_attachments",
-    "grant_like", "revoke_like", "grant_comment", "revoke_comment",
+    "grant_like", "revoke_like", "grant_comment", "revoke_comment", "make_pro_max", "remove_pro_max",
     "set_unlimited_public_upload", "clear_unlimited_public_upload"
   ];
   if (adminOnlyActions.includes(action) && profile.role !== "admin") {
@@ -233,7 +234,15 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     case "promote_moderator": patch.is_moderator = true; break;
     case "demote_moderator": patch.is_moderator = false; break;
     case "make_pro": patch.is_pro = true; patch.pro_status = "approved"; break;
-    case "remove_pro": patch.is_pro = false; patch.pro_status = "none"; break;
+    // הסרת PRO מסירה גם את PRO MAX (הוא שכבה מעליו). מי שהיה לו PRO MAX לא יקבל אותו שוב אוטומטית.
+    case "remove_pro": {
+      patch.is_pro = false; patch.pro_status = "none";
+      const { data: target } = await admin.from("profiles").select("is_pro_max").eq("id", params.id).single();
+      if (target?.is_pro_max) { patch.is_pro_max = false; patch.pro_max_status = "revoked"; }
+      break;
+    }
+    case "make_pro_max": Object.assign(patch, proMaxPatch("granted")); break;
+    case "remove_pro_max": patch.is_pro_max = false; patch.pro_max_status = "revoked"; break;
     case "grant_attachments": patch.can_send_attachments = true; break;
     case "revoke_attachments": patch.can_send_attachments = false; break;
     // מתן/שלילה ידניים של הרשאת לייק/תגובה למשתמש ספציפי, גם אם עוד לא הגיע לסף
@@ -249,6 +258,8 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   const { data: targetForLabel } = await admin.from("profiles").select("username").eq("id", params.id).single();
   const { error } = await admin.from("profiles").update(patch).eq("id", params.id);
   if (error) return NextResponse.json({ error: "שגיאה בעדכון המשתמש" }, { status: 500 });
+
+  if (action === "make_pro_max") await notifyProMaxGranted(params.id).catch(() => {});
 
   if (action === "ban" || action === "unban") {
     await logAudit({

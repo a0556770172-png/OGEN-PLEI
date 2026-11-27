@@ -4,6 +4,7 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { createDownloadUrl, BUCKETS } from "@/lib/r2";
 import { awardAppPoints } from "@/lib/points";
+import { maybeGrantProMaxForApp } from "@/lib/proMax";
 import { isAppHolder } from "@/lib/partners";
 
 export async function POST(request: Request, { params }: { params: { appId: string } }) {
@@ -84,6 +85,12 @@ export async function POST(request: Request, { params }: { params: { appId: stri
     const POINTS_PER_DOWNLOAD = 2;
     // באפליקציה שיתופית המוניטין מתחלק שווה בשווה בין השותפים (נקודה לכל אחד).
     await awardAppPoints(app, POINTS_PER_DOWNLOAD, "download");
+  }
+
+  // הורדה של משתמש אחר לאפליקציה פרטית - ייתכן שהמפתח (או השותף) הגיע עכשיו ל-PRO MAX.
+  // רץ ברקע: ההורדה לא מחכה לבדיקה.
+  if (app.status === "approved" && !isOwner && app.source !== "public_suggestion") {
+    maybeGrantProMaxForApp(app).catch(() => {});
   }
 
   return NextResponse.json({ url });

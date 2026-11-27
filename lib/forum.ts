@@ -14,6 +14,7 @@ export interface ForumAuthor {
   role: string;
   isModerator: boolean;
   isPro: boolean;
+  isProMax: boolean;
   forumBanned: boolean;
 }
 
@@ -71,7 +72,7 @@ async function enrich(rows: any[], viewerId: string | null): Promise<ForumPost[]
   }
 
   const [{ data: authors }, { data: likes }, { data: replyCounts }] = await Promise.all([
-    admin.from("profiles").select("id, username, avatar_key, role, is_moderator, is_pro, forum_banned").in("id", authorIds),
+    admin.from("profiles").select("id, username, avatar_key, role, is_moderator, is_pro, is_pro_max, forum_banned").in("id", authorIds),
     admin.from("forum_post_likes").select("post_id, user_id").in("post_id", ids),
     admin.from("forum_posts").select("parent_id").in("parent_id", ids).eq("hidden", false)
   ]);
@@ -87,6 +88,7 @@ async function enrich(rows: any[], viewerId: string | null): Promise<ForumPost[]
           role: a.role,
           isModerator: !!a.is_moderator,
           isPro: !!a.is_pro,
+          isProMax: !!a.is_pro_max,
           forumBanned: !!a.forum_banned
         }
       ]
@@ -112,6 +114,7 @@ async function enrich(rows: any[], viewerId: string | null): Promise<ForumPost[]
     role: "user",
     isModerator: false,
     isPro: false,
+    isProMax: false,
     forumBanned: false
   };
 

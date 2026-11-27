@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Bell, Loader2, Package, Sparkles, Lightbulb, Users, ShieldAlert, KeyRound, AlertTriangle, ServerCrash } from "lucide-react";
+import { Bell, Loader2, Package, Sparkles, Lightbulb, Users, ShieldAlert, KeyRound, AlertTriangle, ServerCrash, Gem } from "lucide-react";
 
 type FeedItem = {
   id: string;
@@ -14,6 +14,7 @@ type FeedItem = {
 };
 
 function iconFor(kind: string) {
+  if (kind === "pro_max" || kind === "site_update") return <Gem className="mt-0.5 h-4 w-4 shrink-0 text-purple-400" />;
   if (kind === "new_public") return <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-accent" />;
   if (kind === "forum_post" || kind === "forum_reply")
     return <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-gold" />;
