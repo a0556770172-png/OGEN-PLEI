@@ -5,7 +5,7 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { planFor, PRO_MAX } from "@/lib/constants";
 import Link from "next/link";
 import Image from "next/image";
-import { Rocket, MessageSquareText, History, Star, User as UserIcon, ExternalLink, Coins } from "lucide-react";
+import { Rocket, MessageSquareText, History, Star, User as UserIcon, ExternalLink, Coins, Terminal } from "lucide-react";
 import AvatarUploadForm from "@/components/AvatarUploadForm";
 import DeveloperAppsPanel from "@/components/DeveloperAppsPanel";
 import DeveloperStatsPanel from "@/components/DeveloperStatsPanel";
@@ -121,12 +121,16 @@ export default async function ProfilePage() {
             <span><b className="text-white">{followCounts.following.toLocaleString("he-IL")}</b> עוקב/ת אחרי</span>
           </div>
         </div>
-        <Link
-          href={`/users/${user.id}`}
-          className="btn-ghost shrink-0 text-sm"
-        >
-          <ExternalLink className="h-4 w-4" /> הפרופיל הציבורי
-        </Link>
+        <div className="flex shrink-0 flex-col gap-2">
+          {isDeveloper && (
+            <Link href="/cli" className="btn-primary text-sm">
+              <Terminal className="h-4 w-4" /> העלאה מהמחשב
+            </Link>
+          )}
+          <Link href={`/users/${user.id}`} className="btn-ghost text-sm">
+            <ExternalLink className="h-4 w-4" /> הפרופיל הציבורי
+          </Link>
+        </div>
       </div>
 
       {/* ---- ג'וקר (אם קיים) ---- */}
@@ -151,9 +155,6 @@ export default async function ProfilePage() {
       {isDeveloper ? (
         <section className="flex flex-col gap-3">
           <SectionHeader title="האפליקציות והתוכנות שלי" hint="ניהול, גרסאות, ומעקב מוניטין" />
-          <Link href="/cli" className="self-start text-sm font-bold text-primary-light hover:underline">
-            חדש: העלאה מהמחשב, גם דרך Claude Code
-          </Link>
           <DeveloperAppsPanel
             apps={apps}
             points={profile.points}
