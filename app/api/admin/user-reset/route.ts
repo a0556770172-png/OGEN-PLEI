@@ -5,6 +5,7 @@ import { createAdminSupabase } from "@/lib/supabase/admin";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/audit";
 import { SITE_URL } from "@/lib/siteUrl";
+import { revokeAllTokens } from "@/lib/apiTokens";
 
 // איפוס סיסמה למשתמש ע"י מנהל בפועל בלבד.
 // mode="link"  -> שולח לו קישור איפוס למייל הרשום.
@@ -44,6 +45,7 @@ export async function POST(request: Request) {
   const temp = crypto.randomBytes(9).toString("base64").replace(/[^A-Za-z0-9]/g, "").slice(0, 10) + "9a";
   const { error } = await admin.auth.admin.updateUserById(userId, { password: temp });
   if (error) return NextResponse.json({ error: `שגיאה: ${error.message}` }, { status: 500 });
+  await revokeAllTokens(userId).catch(() => {});
   await logAudit({
     actorId: result.user.id,
     action: "set_temp_password",

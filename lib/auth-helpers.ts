@@ -8,8 +8,15 @@ export async function requireProfile(): Promise<{ user: any; profile: Profile } 
   const user = await getCachedUser();
   if (!user) return { error: "יש להתחבר", status: 401 };
 
+  const result = await loadActiveProfile(user.id);
+  if ("error" in result) return result;
+  return { user, profile: result.profile };
+}
+
+// הפרופיל של משתמש שכבר זוהה (בעוגיית התחברות או באסימון של כלי ההעלאה) - כולל אכיפת חסימה.
+export async function loadActiveProfile(userId: string): Promise<{ profile: Profile } | { error: string; status: number }> {
   const admin = createAdminSupabase();
-  const { data: profile } = await admin.from("profiles").select("*").eq("id", user.id).single();
+  const { data: profile } = await admin.from("profiles").select("*").eq("id", userId).single();
   if (!profile) return { error: "פרופיל לא נמצא", status: 404 };
 
   if (profile.banned) {
@@ -18,13 +25,13 @@ export async function requireProfile(): Promise<{ user: any; profile: Profile } 
       await admin
         .from("profiles")
         .update({ banned: false, ban_reason: null, ban_expires_at: null, banned_at: null })
-        .eq("id", user.id);
-      return { user, profile: { ...profile, banned: false, ban_reason: null, ban_expires_at: null, banned_at: null } as Profile };
+        .eq("id", userId);
+      return { profile: { ...profile, banned: false, ban_reason: null, ban_expires_at: null, banned_at: null } as Profile };
     }
     return { error: "החשבון שלך חסום", status: 403 };
   }
 
-  return { user, profile: profile as Profile };
+  return { profile: profile as Profile };
 }
 
 // פיקוח (moderator) הוא כעת דגל (is_moderator) שמתווסף על גבי role, לא ערך role בפני עצמו -

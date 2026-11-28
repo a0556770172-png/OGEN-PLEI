@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireProfile } from "@/lib/auth-helpers";
+import { requireUploader } from "@/lib/apiTokens";
 import { extractApkIcon } from "@/lib/extractIcon";
 
 // חילוץ APK יכול לקחת כמה שניות טובות עבור קבצים גדולים (עד 100MB אצל מפתחי PRO).
@@ -10,7 +10,7 @@ export const maxDuration = 60;
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  const result = await requireProfile();
+  const result = await requireUploader(request);
   if ("error" in result) return NextResponse.json({ error: result.error }, { status: result.status });
   const { user, profile } = result;
 

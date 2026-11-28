@@ -4,6 +4,7 @@ import { extractClientIp } from "@/lib/referral";
 import { verifyAnswer } from "@/lib/securityAnswer";
 import { notifyAdminsInApp } from "@/lib/notifications";
 import { logAudit } from "@/lib/audit";
+import { revokeAllTokens } from "@/lib/apiTokens";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_FAILS_PER_HOUR = 5;
@@ -91,6 +92,8 @@ export async function POST(request: Request) {
 
   const { error } = await admin.auth.admin.updateUserById(profile!.id, { password: pw });
   if (error) return NextResponse.json({ error: `שגיאה בעדכון הסיסמה: ${error.message}` }, { status: 500 });
+  // מנתקים גם את כלי ההעלאה מכל המחשבים
+  await revokeAllTokens(profile!.id).catch(() => {});
 
   // ניקוי ניסיונות שגויים אחרי הצלחה
   try {

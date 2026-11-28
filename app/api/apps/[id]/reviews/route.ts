@@ -6,6 +6,7 @@ import { canComment, COMMENT_UNLOCK_THRESHOLD, COMMENT_UNLOCK_POINTS } from "@/l
 import { logAudit } from "@/lib/audit";
 import { notifyForAppComment, notifyUsers } from "@/lib/notifications";
 import { isAppHolder } from "@/lib/partners";
+import { notifyQualityThresholds } from "@/lib/qualityAlerts";
 
 // GET: כל הביקורות (כוכבים + תגובה) על אפליקציה - ציבורי.
 export async function GET(_request: Request, { params }: { params: { id: string } }) {
@@ -131,6 +132,8 @@ export async function POST(request: Request, { params }: { params: { id: string 
   if (trimmedComment && !existing?.comment) {
     notifyForAppComment(params.id, profile.username, trimmedComment).catch(() => {});
   }
+  // ייתכן שהדירוג הזה העביר אפליקציה חדשה את סף הדירוג של עוקבים.
+  notifyQualityThresholds(params.id).catch(() => {});
 
   revalidatePath(`/apps/${params.id}`);
   return NextResponse.json({ ok: true });

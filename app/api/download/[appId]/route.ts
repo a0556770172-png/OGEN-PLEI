@@ -6,6 +6,7 @@ import { createDownloadUrl, BUCKETS } from "@/lib/r2";
 import { awardAppPoints } from "@/lib/points";
 import { maybeGrantProMaxForApp } from "@/lib/proMax";
 import { isAppHolder } from "@/lib/partners";
+import { notifyQualityThresholds } from "@/lib/qualityAlerts";
 
 export async function POST(request: Request, { params }: { params: { appId: string } }) {
   const supabase = createServerSupabase();
@@ -91,6 +92,11 @@ export async function POST(request: Request, { params }: { params: { appId: stri
   // רץ ברקע: ההורדה לא מחכה לבדיקה.
   if (app.status === "approved" && !isOwner && app.source !== "public_suggestion") {
     maybeGrantProMaxForApp(app).catch(() => {});
+  }
+
+  // אפליקציה חדשה שעברה עכשיו את סף ההורדות של עוקבים - גם זה ברקע.
+  if (app.status === "approved" && shouldRecord) {
+    notifyQualityThresholds(app.id).catch(() => {});
   }
 
   return NextResponse.json({ url });

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { requireProfile, isStaff } from "@/lib/auth-helpers";
+import { isStaff } from "@/lib/auth-helpers";
+import { requireUploader } from "@/lib/apiTokens";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { deleteObject, BUCKETS } from "@/lib/r2";
 import { consumeOversizeGrant, quotaProfileFor, effectiveMaxUploadMb } from "@/lib/uploadQuota";
@@ -18,15 +19,16 @@ import { verifyUploadedFile } from "@/lib/uploadVerify";
 //   * אפליקציה שעוד לא פורסמה (ממתינה/נדחתה) - מעדכנים אותה ישירות, כמו קודם.
 //   * מנהל בפועל - מתפרסם מיד.
 export async function POST(request: Request, { params }: { params: { id: string } }) {
-  const result = await requireProfile();
+  const result = await requireUploader(request);
   if ("error" in result) return NextResponse.json({ error: result.error }, { status: result.status });
-  const { user, profile } = result;
+  const { user, profile, viaToken } = result;
 
   const admin = createAdminSupabase();
   const { data: app } = await admin.from("apps").select("*").eq("id", params.id).single();
   if (!app) return NextResponse.json({ error: "האפליקציה לא נמצאה" }, { status: 404 });
 
-  const staff = isStaff(profile);
+  // דרך כלי ההעלאה מעדכנים רק אפליקציות של בעל החשבון - בלי הרשאות צוות על של אחרים.
+  const staff = !viaToken && isStaff(profile);
   const isOwner = isAppHolder(app, user.id);
   if (!isOwner && !staff) {
     return NextResponse.json({ error: "אין הרשאה לאפליקציה זו" }, { status: 403 });

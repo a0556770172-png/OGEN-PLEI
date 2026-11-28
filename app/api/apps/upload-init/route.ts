@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireProfile } from "@/lib/auth-helpers";
+import { requireUploader } from "@/lib/apiTokens";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { createUploadUrl, BUCKETS } from "@/lib/r2";
 import { planFor } from "@/lib/constants";
@@ -14,7 +14,7 @@ function sanitize(name: string) {
 }
 
 export async function POST(request: Request) {
-  const result = await requireProfile();
+  const result = await requireUploader(request);
   if ("error" in result) return NextResponse.json({ error: result.error }, { status: result.status });
   const { user, profile } = result;
 

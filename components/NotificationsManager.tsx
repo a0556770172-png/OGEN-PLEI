@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Bell, Loader2, X, Package, Tag, Mail } from "lucide-react";
 import PushNotificationsSetup from "./PushNotificationsSetup";
+import QualityAlertSettings from "./QualityAlertSettings";
 
 interface Sub {
   type: "developer" | "category" | "new_public" | "all_new";
@@ -125,6 +126,8 @@ export default function NotificationsManager() {
               </div>
             );
           })}
+
+          <QualityAlertSettings allNewOn={has("all_new")} onDisableAllNew={() => toggleGlobal("all_new")} />
 
           {(devSubs.length > 0 || catSubs.length > 0) && (
             <div className="flex flex-col gap-2 border-t border-border pt-3">

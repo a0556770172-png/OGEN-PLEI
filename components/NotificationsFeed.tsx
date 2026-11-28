@@ -15,6 +15,7 @@ type FeedItem = {
 
 function iconFor(kind: string) {
   if (kind === "pro_max" || kind === "site_update") return <Gem className="mt-0.5 h-4 w-4 shrink-0 text-purple-400" />;
+  if (kind === "app_quality") return <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-gold" />;
   if (kind === "new_public") return <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-accent" />;
   if (kind === "forum_post" || kind === "forum_reply")
     return <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-gold" />;

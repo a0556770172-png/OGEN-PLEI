@@ -151,6 +151,9 @@ export default async function ProfilePage() {
       {isDeveloper ? (
         <section className="flex flex-col gap-3">
           <SectionHeader title="האפליקציות והתוכנות שלי" hint="ניהול, גרסאות, ומעקב מוניטין" />
+          <Link href="/cli" className="self-start text-sm font-bold text-primary-light hover:underline">
+            חדש: העלאה מהמחשב, גם דרך Claude Code
+          </Link>
           <DeveloperAppsPanel
             apps={apps}
             points={profile.points}

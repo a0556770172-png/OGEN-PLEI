@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { requireProfile } from "@/lib/auth-helpers";
+import { requireUploader } from "@/lib/apiTokens";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { awardUploadPointsOnce } from "@/lib/points";
 import { planFor } from "@/lib/constants";
@@ -17,7 +17,7 @@ import { notifyUsers } from "@/lib/notifications";
 import { verifyUploadedFile } from "@/lib/uploadVerify";
 
 export async function POST(request: Request) {
-  const result = await requireProfile();
+  const result = await requireUploader(request);
   if ("error" in result) return NextResponse.json({ error: result.error }, { status: result.status });
   const { user, profile } = result;
 

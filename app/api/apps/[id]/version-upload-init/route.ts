@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { requireProfile, isStaff } from "@/lib/auth-helpers";
+import { isStaff } from "@/lib/auth-helpers";
+import { requireUploader } from "@/lib/apiTokens";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { createUploadUrl, BUCKETS } from "@/lib/r2";
 import { effectiveMaxUploadMb, quotaProfileFor } from "@/lib/uploadQuota";
@@ -13,15 +14,16 @@ function sanitize(name: string) {
 // שלב 1 בהעלאת גרסה חדשה לאפליקציה קיימת: מייצר קישור חתום להעלאת קובץ ה-APK החדש.
 // בניגוד ל-upload-init הרגיל, כאן לא בודקים מכסת מספר אפליקציות (זו לא אפליקציה נוספת, רק גרסה חדשה לאותה אחת).
 export async function POST(request: Request, { params }: { params: { id: string } }) {
-  const result = await requireProfile();
+  const result = await requireUploader(request);
   if ("error" in result) return NextResponse.json({ error: result.error }, { status: result.status });
-  const { user, profile } = result;
+  const { user, profile, viaToken } = result;
 
   const admin = createAdminSupabase();
   const { data: app } = await admin.from("apps").select("*").eq("id", params.id).single();
   if (!app) return NextResponse.json({ error: "האפליקציה לא נמצאה" }, { status: 404 });
 
-  const staff = isStaff(profile);
+  // דרך כלי ההעלאה מעדכנים רק אפליקציות של בעל החשבון - בלי הרשאות צוות על של אחרים.
+  const staff = !viaToken && isStaff(profile);
   const isOwner = isAppHolder(app, user.id);
   // מפתח מעדכן גרסה לאפליקציה שלו, או צוות (מנהל/פיקוח) מעדכן של כל אחד.
   if (!isOwner && !staff) {
