@@ -9,4 +9,17 @@
             <certificates src="user" />
         </trust-anchors>
     </base-config>
+
+    <!-- תעודות השורש של נטספארק ונטפרי, כדי שהאפליקציה תעבוד גם כשהן לא הותקנו במכשיר.
+         אמון בהן ניתן אך ורק לאתר ולאחסון הקבצים שלו, ולא לשום כתובת אחרת. -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">ogenplay.com</domain>
+        <domain includeSubdomains="true">r2.cloudflarestorage.com</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+            <certificates src="@raw/netspark_ca" />
+            <certificates src="@raw/netfree_ca" />
+        </trust-anchors>
+    </domain-config>
 </network-security-config>

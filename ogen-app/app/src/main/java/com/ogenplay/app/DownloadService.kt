@@ -16,6 +16,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -159,9 +160,9 @@ class DownloadService : Service() {
             )
             // כשהאפליקציה פתוחה - פותחים ישר את מסך ההתקנה
             val finished = item
-            main.post {
-                if (AppState.inForeground && finished.isApk) Files.open(this, finished)
-                else Toast.makeText(applicationContext, R.string.download_done_short, Toast.LENGTH_SHORT).show()
+            val installing = finished.isApk && installNow(url, file.uri, name)
+            if (!installing) main.post {
+                Toast.makeText(applicationContext, R.string.download_done_short, Toast.LENGTH_SHORT).show()
             }
         } catch (e: Exception) {
             runCatching { target?.stream?.close() }
@@ -174,6 +175,32 @@ class DownloadService : Service() {
                 notify(notifyId, builder(name).setContentText(getString(R.string.download_failed)).setAutoCancel(true).build())
                 main.post { Toast.makeText(applicationContext, R.string.download_failed, Toast.LENGTH_LONG).show() }
             }
+        }
+    }
+
+    /** קורא את פרטי החבילה, זוכר אותה לעדכונים, ומתקין אם המשתמש בחר בהתקנה ישירה. */
+    private fun installNow(url: String, uri: Uri, name: String): Boolean {
+        val copy = File(cacheDir, "install-${System.nanoTime()}.apk")
+        return try {
+            contentResolver.openInputStream(uri)?.use { input -> copy.outputStream().use { input.copyTo(it) } }
+                ?: return false
+            val info = Installer.inspect(this, copy) ?: return false
+            StoreUpdates.remember(this, url, info.packageName)
+            if (!Settings(this).installDirectly || !Installer.allowed(this)) {
+                // בלי הרשאה - פותחים כרגיל, מה שמבקש אותה
+                if (Settings(this).installDirectly && AppState.inForeground) {
+                    main.post { startActivity(Installer.permissionScreen(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }
+                false
+            } else {
+                Installer.install(this, copy, info.packageName, name.removeSuffix(".apk"))
+                true
+            }
+        } catch (e: Exception) {
+            // ההתקנה נכשלה - הקובץ שמור ואפשר להתקין מ"ההורדות שלי"
+            false
+        } finally {
+            copy.delete()
         }
     }
 

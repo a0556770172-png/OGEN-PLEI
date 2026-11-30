@@ -20,6 +20,21 @@
   if (navigator.clipboard) navigator.clipboard.writeText = write;
   else Object.defineProperty(navigator, "clipboard", { value: { writeText: write } });
 
+  // איזו אפליקציה בחנות יורדת עכשיו - כדי להציע לה עדכונים בהמשך
+  var nativeFetch = window.fetch;
+  window.fetch = function (input, init) {
+    var result = nativeFetch.apply(this, arguments);
+    var match = typeof input === "string" && input.match(/^\/api\/download\/([0-9a-fA-F-]{36})$/);
+    if (!match) return result;
+    return result.then(function (response) {
+      if (!response.ok) return response;
+      return response.clone().json().then(function (json) {
+        if (json && json.url) send({ type: "appDownload", appId: match[1], url: json.url });
+        return response;
+      }, function () { return response; });
+    });
+  };
+
   // משיכה לרענון רק כשגם החלוניות הפנימיות נמצאות בראש
   document.addEventListener("touchstart", function (event) {
     var scrolled = false;

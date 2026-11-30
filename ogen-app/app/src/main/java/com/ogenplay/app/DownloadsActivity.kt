@@ -9,6 +9,7 @@ import android.os.Looper
 import android.text.format.DateUtils
 import android.text.format.Formatter
 import android.view.LayoutInflater
+import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
@@ -48,6 +49,14 @@ class DownloadsActivity : AppCompatActivity() {
             WindowInsetsCompat.CONSUMED
         }
         ui.toolbar.setNavigationOnClickListener { finish() }
+        ui.toolbar.menu.add(R.string.settings).apply {
+            setIcon(R.drawable.ic_settings)
+            setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+            setOnMenuItemClickListener {
+                startActivity(Intent(this@DownloadsActivity, SettingsActivity::class.java))
+                true
+            }
+        }
         ui.list.layoutManager = LinearLayoutManager(this)
         ui.list.adapter = adapter
         ui.list.itemAnimator = null

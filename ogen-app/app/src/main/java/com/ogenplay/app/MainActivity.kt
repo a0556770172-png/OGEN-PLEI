@@ -122,6 +122,8 @@ class MainActivity : AppCompatActivity() {
         else if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl(Config.BASE + "/")
 
         checkWebViewVersion()
+        // בהפעלה הראשונה שואלים על הסינון, ואם החיבור נכשל קודם - טוענים שוב אחרי הבחירה
+        if (Settings(this).filter == null) Filter.choose(this, false) { retry() }
         checkForUpdate()
     }
 
@@ -216,7 +218,9 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                if (request.isForMainFrame) showOffline(R.string.offline_body)
+                if (!request.isForMainFrame) return
+                val ssl = error.errorCode == ERROR_FAILED_SSL_HANDSHAKE
+                showOffline(if (ssl) R.string.ssl_body else R.string.offline_body)
             }
 
             override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
@@ -396,6 +400,7 @@ class MainActivity : AppCompatActivity() {
                 "copy" -> copy(json.optString("text"))
                 "scroll" -> innerScrolled = json.optBoolean("scrolled")
                 "theme" -> applyTheme(json.optBoolean("light"))
+                "appDownload" -> StoreUpdates.expect(json.optString("url"), json.optString("appId"))
             }
         }
         val script = assets.open("bridge.js").bufferedReader().use { it.readText() }
@@ -548,11 +553,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startUpdate(update: Update) {
-        if (!Updater.canInstall(this)) {
+        if (!Installer.allowed(this)) {
             // אחרי שמאשרים וחוזרים, ההצעה לעדכן מופיעה שוב
             pendingUpdate = update
             toast(R.string.need_install_update)
-            runCatching { startActivity(Updater.installSettings(this)) }
+            runCatching { startActivity(Installer.permissionScreen(this)) }
             return
         }
         toast(R.string.update_downloading)

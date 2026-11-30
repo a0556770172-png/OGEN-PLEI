@@ -22,8 +22,8 @@ android {
         minSdk 23
         targetSdk 35
         // בכל גרסה חדשה: להעלות את שני המספרים, ולעדכן את public/app-version.json
-        versionCode 1
-        versionName "1.0"
+        versionCode 3
+        versionName "1.2"
         buildConfigField "String", "CLIENT_SECRET", "\"${clientSecret}\""
     }
 

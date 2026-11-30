@@ -3,6 +3,7 @@ package com.ogenplay.app
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
 import android.webkit.CookieManager
@@ -32,25 +33,34 @@ class NotificationWorker(context: Context, params: WorkerParameters) : Worker(co
         // כשהאפליקציה פתוחה האתר מציג בעצמו, ושני רענוני התחברות במקביל עלולים לנתק
         if (AppState.inForeground) return Result.success()
         runCatching { update(context) }
+        if (networkAllowed(context)) runCatching { StoreUpdates.run(context) }
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return Result.success()
         // כשל רשת - פשוט ננסה שוב בעוד רבע שעה
         runCatching { check(context) }
         return Result.success()
     }
 
-    /** גרסה חדשה: מאנדרואיד 12 מתקינים ברקע, בישנים יותר מציעים בהתראה. */
+    /** גרסה חדשה של עוגן פליי: מאנדרואיד 12 מתקינים ברקע, אחרת מציעים בהתראה. */
     private fun update(context: Context) {
         val update = Updater.check() ?: return
         val prefs = context.getSharedPreferences("app", Context.MODE_PRIVATE)
         // ניסיון אחד לכל גרסה, כדי לא להציק כל רבע שעה
         if (prefs.getInt("background_update", 0) >= update.versionCode) return
-        if (Build.VERSION.SDK_INT >= 31 && Updater.canInstall(context)) {
+        if (Settings(context).autoUpdateSelf && Build.VERSION.SDK_INT >= 31 && Installer.allowed(context)) {
+            if (!networkAllowed(context)) return
             Updater.downloadAndInstall(context, update)
         } else {
-            Updater.notify(context, R.string.update_body, Intent(context, MainActivity::class.java))
+            Installer.notify(
+                context, 7001, context.getString(R.string.update_title), context.getString(R.string.update_body),
+                Intent(context, MainActivity::class.java)
+            )
         }
         prefs.edit().putInt("background_update", update.versionCode).apply()
     }
+
+    private fun networkAllowed(context: Context): Boolean =
+        !Settings(context).wifiOnly ||
+            context.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered == false
 
     private fun check(context: Context) {
         val cookies = CookieManager.getInstance()

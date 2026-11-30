@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:layoutDirection="rtl"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        app:navigationIcon="@drawable/ic_back"
+        app:navigationIconTint="@color/text"
+        app:title="@string/settings" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <TextView
+                style="@style/SettingsHeader"
+                android:text="@string/mode_title" />
+
+            <RadioGroup
+                android:id="@+id/modeGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <com.google.android.material.radiobutton.MaterialRadioButton
+                    android:id="@+id/modeInstall"
+                    style="@style/SettingsOption"
+                    android:text="@string/mode_install" />
+
+                <com.google.android.material.radiobutton.MaterialRadioButton
+                    android:id="@+id/modeFile"
+                    style="@style/SettingsOption"
+                    android:text="@string/mode_file" />
+            </RadioGroup>
+
+            <TextView
+                style="@style/SettingsHeader"
+                android:text="@string/updates_title" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/autoApps"
+                style="@style/SettingsOption"
+                android:text="@string/auto_apps" />
+
+            <TextView
+                style="@style/SettingsHint"
+                android:text="@string/auto_apps_hint" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/autoSelf"
+                style="@style/SettingsOption"
+                android:text="@string/auto_self" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/wifiOnly"
+                style="@style/SettingsOption"
+                android:text="@string/wifi_only" />
+
+            <Button
+                android:id="@+id/checkNow"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/check_now" />
+
+            <TextView
+                style="@style/SettingsHeader"
+                android:text="@string/filter_section" />
+
+            <Button
+                android:id="@+id/filter"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <TextView
+                android:id="@+id/version"
+                style="@style/SettingsHint"
+                android:layout_marginTop="32dp" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>
