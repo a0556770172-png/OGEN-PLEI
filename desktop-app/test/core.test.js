@@ -116,3 +116,11 @@ test("דיווח התקנה: פעם ביום, מזהה קבוע, ניסיון ח
   assert.equal(sent[0].versionCode, 1000007);
   assert.equal(versionCode("1.2.3"), 1002003);
 });
+
+test("מיקום הדף בממשק מימין לשמאל", () => {
+  const rect = { x: 0, y: 88, width: 1208, height: 584 };
+  assert.equal(urls.viewBounds(rect, 1280, "he").x, 72);
+  assert.equal(urls.viewBounds(rect, 1280, "he-IL").x, 72);
+  assert.equal(urls.viewBounds({ ...rect, x: 360, width: 848 }, 1280, "he").x, 72);
+  assert.equal(urls.viewBounds(rect, 1280, "en-US").x, 0);
+});

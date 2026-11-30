@@ -114,7 +114,17 @@ const RUNNABLE = new Set(
 );
 const isRunnable = (file) => RUNNABLE.has(path.extname(file).slice(1).toLowerCase());
 
+/**
+ * בממשק מימין לשמאל (ווינדוס בעברית) מערכת התצוגה מודדת את x של דף מוטמע מהצד הימני, ואילו
+ * מסך התוכנה מוסר אותו מהצד השמאלי. בלי ההיפוך הדף מכסה את סרגל הצד ומשאיר פס ריק משמאל.
+ */
+function viewBounds(rect, windowWidth, locale) {
+  if (!/^(he|iw|ar|fa|ur|yi)(-|$)/i.test(locale || "")) return rect;
+  return { ...rect, x: Math.max(0, windowWidth - rect.x - rect.width) };
+}
+
 module.exports = {
+  viewBounds,
   HOST, BASE, PROTOCOL, isSite, isFileDownload, isFilterPage, classify, sitePath, fromDeepLink, forAppLogin,
   fileNameFromUrl, safeFileName, isRunnable
 };

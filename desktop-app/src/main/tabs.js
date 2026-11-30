@@ -1,5 +1,5 @@
 // לשוניות: כל לשונית היא WebContentsView שמציג את האתר מעל חלון התוכנה.
-const { WebContentsView, shell, dialog } = require("electron");
+const { app, WebContentsView, shell, dialog } = require("electron");
 const path = require("path");
 const urls = require("./urls");
 const { showContextMenu } = require("./menu");
@@ -43,7 +43,7 @@ function createTabs({ window, session, settings, onChange, onShortcut, onTheme, 
     for (const t of tabs) {
       const visible = t.id === activeId && (fullscreen || (!covered && !t.error));
       t.view.setVisible(visible);
-      if (t.id === activeId) t.view.setBounds(fullscreen ? { x: 0, y: 0, width, height } : layout);
+      if (t.id === activeId) t.view.setBounds(fullscreen ? { x: 0, y: 0, width, height } : urls.viewBounds(layout, width, app.getLocale()));
     }
   }
 
