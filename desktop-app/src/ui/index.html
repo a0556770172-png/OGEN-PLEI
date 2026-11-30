@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+  <title>עוגן פליי</title>
+  <link rel="stylesheet" href="shell.css">
+</head>
+<body>
+  <header id="titlebar">
+    <img class="logo" src="../../assets/icon.png" alt="">
+    <div id="tabs" role="tablist"></div>
+    <button class="icon" id="new-tab" title="לשונית חדשה (Ctrl+T)" data-icon="plus"></button>
+  </header>
+
+  <nav id="toolbar">
+    <button class="icon" id="back" title="חזרה (Alt+חץ שמאלה)" data-icon="back"></button>
+    <button class="icon" id="forward" title="קדימה (Alt+חץ ימינה)" data-icon="forward"></button>
+    <button class="icon" id="reload" title="רענון (F5)" data-icon="reload"></button>
+    <button id="omnibox" title="חיפוש מהיר (Ctrl+K)">
+      <span data-icon="search"></span><span class="text">חיפוש בחנות ופעולות מהירות</span><kbd>Ctrl K</kbd>
+    </button>
+    <div id="find" hidden>
+      <input id="find-input" placeholder="חיפוש בדף" spellcheck="false">
+      <span id="find-count"></span>
+      <button class="icon" id="find-prev" title="התוצאה הקודמת" data-icon="up"></button>
+      <button class="icon" id="find-next" title="התוצאה הבאה" data-icon="down"></button>
+      <button class="icon" id="find-close" title="סגירה" data-icon="close"></button>
+    </div>
+    <button id="update-chip" hidden></button>
+    <button class="icon" id="share" title="העתקת קישור לדף" data-icon="link"></button>
+    <button class="icon" data-panel="downloads" title="הורדות (Ctrl+J)" data-icon="download"><b class="badge" hidden></b></button>
+    <button class="icon" data-panel="updates" title="עדכונים לתוכנות שהורדתם" data-icon="sparkle"><b class="badge" hidden></b></button>
+    <button class="icon" data-panel="settings" title="הגדרות (Ctrl+,)" data-icon="settings"><b class="badge dot" hidden></b></button>
+    <div id="progress"></div>
+  </nav>
+
+  <aside id="sidebar"></aside>
+
+  <main id="content">
+    <section id="offline" hidden>
+      <div class="big" data-icon="offline"></div>
+      <h1 id="offline-title"></h1>
+      <p id="offline-body"></p>
+      <div class="row">
+        <button class="primary" id="retry">נסו שוב</button>
+        <button class="secondary" data-panel="downloads">ההורדות שלי</button>
+      </div>
+      <small id="offline-code" dir="ltr"></small>
+    </section>
+    <div id="loading"><div class="spinner"></div></div>
+  </main>
+
+  <section id="panel" hidden>
+    <header>
+      <h2 id="panel-title"></h2>
+      <button class="icon" id="panel-close" title="סגירה" data-icon="close"></button>
+    </header>
+    <div id="panel-body"></div>
+  </section>
+
+  <div id="palette" hidden>
+    <div class="box">
+      <input id="palette-input" placeholder="חפשו אפליקציה, תוכנה או פעולה..." spellcheck="false">
+      <ul id="palette-list"></ul>
+    </div>
+  </div>
+
+  <div id="toast" hidden></div>
+  <script src="icons.js"></script>
+  <script src="shell.js"></script>
+</body>
+</html>

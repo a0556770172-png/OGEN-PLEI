@@ -1,0 +1,71 @@
+name: Build Windows App
+
+# בונה את תוכנת ווינדוס (desktop-app/) ומפרסם אותה בגרסה "desktop-latest". כל שינוי שנכנס ל-main
+# מקבל מספר גרסה חדש, והתוכנות המותקנות מתעדכנות לבד.
+# נדרש פעם אחת: Settings -> Secrets and variables -> Actions -> New repository secret
+#   שם: OGEN_CLIENT_SECRET    ערך: ה-clientSecret מקובץ keystore.properties
+on:
+  push:
+    branches: [main]
+    paths:
+      - "desktop-app/**"
+      - ".github/workflows/desktop-build.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop-app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: desktop-app/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+      # 1.0.<מספר הריצה> - תמיד גדל, ולכן כל בנייה היא עדכון
+      - name: Set version
+        run: npm version "1.0.${{ github.run_number }}" --no-git-tag-version --allow-same-version
+
+      - name: Build installer
+        run: npm run dist
+        env:
+          OGEN_CLIENT_SECRET: ${{ secrets.OGEN_CLIENT_SECRET }}
+
+      # latest.yml עולה אחרון, כדי שהתוכנה לא תמצא גרסה לפני שהקובץ שלה זמין
+      - name: Upload installer
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-latest
+          name: "עוגן פליי לווינדוס (גרסה 1.0.${{ github.run_number }})"
+          body: "נבנה אוטומטית מ-commit ${{ github.sha }}. להתקנה: הורידו את קובץ ה-exe העדכני ביותר."
+          make_latest: false
+          files: |
+            desktop-app/dist/OgenPlay-Setup-*.exe
+            desktop-app/dist/OgenPlay-Setup-*.exe.blockmap
+
+      - name: Publish update feed
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-latest
+          make_latest: false
+          files: desktop-app/dist/latest.yml

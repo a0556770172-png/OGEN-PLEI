@@ -1,0 +1,4 @@
+node_modules/
+dist/
+# מכיל את מפתח הזיהוי - נוצר בבנייה, לעולם לא לגיט
+src/main/generated/

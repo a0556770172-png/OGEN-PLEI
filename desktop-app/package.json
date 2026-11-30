@@ -1,0 +1,66 @@
+{
+  "name": "ogenplay-desktop",
+  "productName": "OgenPlay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "עוגן פליי לווינדוס",
+  "author": "Ogen Play",
+  "main": "src/main/main.js",
+  "scripts": {
+    "prepare-identity": "node scripts/prepare.js",
+    "start": "node scripts/prepare.js && electron .",
+    "test": "node --test test/core.test.js",
+    "dist": "node scripts/prepare.js && electron-builder --win --publish never"
+  },
+  "build": {
+    "appId": "com.ogenplay.desktop",
+    "productName": "OgenPlay",
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "files": [
+      "src/**",
+      "assets/**",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "OgenPlay-Setup-${version}.${ext}",
+      "shortcutName": "עוגן פליי",
+      "uninstallDisplayName": "עוגן פליי",
+      "installerLanguages": [
+        "he_IL"
+      ],
+      "language": "1037",
+      "runAfterFinish": true
+    },
+    "protocols": [
+      {
+        "name": "OgenPlay",
+        "schemes": [
+          "ogenplay"
+        ]
+      }
+    ],
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/a0556770172-png/OGEN-PLEI/releases/download/desktop-latest",
+        "useMultipleRangeRequest": false
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  }
+}
