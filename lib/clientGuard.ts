@@ -15,7 +15,8 @@
 export const CLIENT_COOKIE = "ogen_client";
 
 /** נחסמים תמיד, בכל מצב. שמות חבילה מדויקים. */
-const BLOCKED_PACKAGES: string[] = [];
+// אותה רשימה מוגדרת גם ב-nginx (deploy/nginx/block-unofficial-apps.sh), שחוסם גם דפים שמורים ו-/api
+const BLOCKED_PACKAGES: string[] = ["com.ayala.ogenplay"];
 
 const PLATFORMS = ["android", "desktop"];
 const MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
