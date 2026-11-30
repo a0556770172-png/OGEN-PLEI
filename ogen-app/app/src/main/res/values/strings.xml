@@ -37,10 +37,11 @@
     <string name="update_title">גרסה חדשה זמינה</string>
     <string name="update_body">יצאה גרסה חדשה של אפליקציית עוגן פליי.</string>
     <string name="update_now">לעדכון</string>
-    <string name="later">אחר כך</string>
+    <string name="update_browser">לא מצליחים? הורדה דרך הדפדפן</string>
+    <string name="update_failed_now">העדכון נכשל. בדקו את החיבור ונסו שוב</string>
     <string name="webview_old">רכיב התצוגה (Android System WebView) במכשיר ישן. מומלץ לעדכן אותו כדי שהאתר יוצג כראוי.</string>
     <string name="ok">הבנתי</string>
-    <string name="update_required">הגרסה שמותקנת כבר לא נתמכת. יש לעדכן כדי להמשיך.</string>
+    <string name="update_required">יצאה גרסה חדשה של עוגן פליי. כדי להמשיך להשתמש באפליקציה צריך לעדכן.</string>
     <string name="update_downloading">מוריד את העדכון…</string>
     <string name="update_ready">העדכון מוכן — לחצו להתקנה</string>
     <string name="update_failed">העדכון נכשל, ננסה שוב מאוחר יותר</string>

@@ -75,12 +75,10 @@ class DownloadsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        AppState.inForeground = true
         handler.post(refresh)
     }
 
     override fun onPause() {
-        AppState.inForeground = false
         handler.removeCallbacks(refresh)
         super.onPause()
     }

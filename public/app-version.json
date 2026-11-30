@@ -1,7 +1,7 @@
 {
-  "versionCode": 3,
-  "versionName": "1.2",
+  "versionCode": 4,
+  "versionName": "1.3",
   "apk": "https://ogenplay.com/app/ogenplay.apk",
-  "sha256": "26678f669ef08046081ce550632097b01b76beafe6a1bf29d2db188850c9f950",
-  "minVersionCode": 0
+  "sha256": "26964625a83ca9dbb48b2a7fae5cb5a820206db4e9e0438c7f8b55613a090c67",
+  "minVersionCode": 4
 }

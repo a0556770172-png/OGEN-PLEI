@@ -30,6 +30,7 @@ class NotificationWorker(context: Context, params: WorkerParameters) : Worker(co
 
     override fun doWork(): Result {
         val context = applicationContext
+        InstallReport.send(context)
         // כשהאפליקציה פתוחה האתר מציג בעצמו, ושני רענוני התחברות במקביל עלולים לנתק
         if (AppState.inForeground) return Result.success()
         runCatching { update(context) }
@@ -42,7 +43,7 @@ class NotificationWorker(context: Context, params: WorkerParameters) : Worker(co
 
     /** גרסה חדשה של עוגן פליי: מאנדרואיד 12 מתקינים ברקע, אחרת מציעים בהתראה. */
     private fun update(context: Context) {
-        val update = Updater.check() ?: return
+        val update = Updater.check(context) ?: return
         val prefs = context.getSharedPreferences("app", Context.MODE_PRIVATE)
         // ניסיון אחד לכל גרסה, כדי לא להציק כל רבע שעה
         if (prefs.getInt("background_update", 0) >= update.versionCode) return

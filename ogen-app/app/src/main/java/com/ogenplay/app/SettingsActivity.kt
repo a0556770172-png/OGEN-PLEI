@@ -1,5 +1,6 @@
 package com.ogenplay.app
 
+import android.content.Intent
 import android.os.Bundle
 import android.widget.CompoundButton
 import android.widget.Toast
@@ -67,10 +68,9 @@ class SettingsActivity : AppCompatActivity() {
         val context = applicationContext
         thread {
             val result = runCatching {
-                val self = Updater.check()
-                if (self != null) {
-                    Updater.downloadAndInstall(context, self)
-                    R.string.update_downloading
+                if (Updater.check(context) != null) {
+                    runOnUiThread { startActivity(Intent(this, UpdateActivity::class.java)) }
+                    R.string.update_title
                 } else if (StoreUpdates.run(context) > 0) {
                     R.string.updates_found
                 } else {
@@ -86,13 +86,4 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun toast(message: Int) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
-    override fun onResume() {
-        super.onResume()
-        AppState.inForeground = true
-    }
-
-    override fun onPause() {
-        AppState.inForeground = false
-        super.onPause()
-    }
 }

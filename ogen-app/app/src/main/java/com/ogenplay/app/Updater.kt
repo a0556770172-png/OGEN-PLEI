@@ -9,7 +9,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
-data class Update(val versionCode: Int, val versionName: String, val apk: String, val sha256: String, val required: Boolean)
+data class Update(val versionCode: Int, val versionName: String, val apk: String, val sha256: String)
 
 /**
  * עדכון עצמי: בודק את app-version.json באתר, מוריד את ה-APK, מוודא שהוא בדיוק הקובץ שפורסם
@@ -17,20 +17,39 @@ data class Update(val versionCode: Int, val versionName: String, val apk: String
  * מאנדרואיד 12 ההתקנה יכולה לעבור בלי אישור (אחרי שהאפליקציה כבר עדכנה את עצמה פעם אחת).
  */
 object Updater {
-    /** קריאת רשת - לא מה-thread הראשי. מחזיר null כשאין גרסה חדשה. */
-    fun check(): Update? = runCatching {
-        val info = JSONObject(open(Config.VERSION_URL) { it.inputStream.bufferedReader().readText() })
+    private const val KEY = "pending_update"
+
+    /**
+     * קריאת רשת - לא מה-thread הראשי. מחזיר null כשאין גרסה חדשה או כשהבדיקה נכשלה.
+     * כל גרסה חדשה היא חובה, ולכן היא נשמרת: מסך העדכון מופיע גם בפתיחה הבאה בלי רשת.
+     */
+    fun check(context: Context): Update? = runCatching {
+        val text = open(Config.VERSION_URL) { it.inputStream.bufferedReader().readText() }
+        val update = parse(text)
+        // תשובה תקינה בלי גרסה חדשה מבטלת חובה קודמת; כשל רשת (או דף חסימה) משאיר אותה
+        prefs(context).edit().putString(KEY, if (update == null) null else text).apply()
+        update
+    }.getOrNull()
+
+    /** העדכון שממתין להתקנה לפי הבדיקה האחרונה. */
+    fun pending(context: Context): Update? =
+        prefs(context).getString(KEY, null)?.let { runCatching { parse(it) }.getOrNull() }
+
+    private fun prefs(context: Context) = context.getSharedPreferences("app", Context.MODE_PRIVATE)
+
+    /** זורק על טקסט שאינו קובץ גרסה; null כשהגרסה אינה חדשה מהמותקנת. */
+    private fun parse(text: String): Update? {
+        val info = JSONObject(text)
         val update = Update(
             info.getInt("versionCode"),
             info.optString("versionName"),
             info.optString("apk"),
-            info.optString("sha256").lowercase(),
-            info.optInt("minVersionCode") > BuildConfig.VERSION_CODE
+            info.optString("sha256").lowercase()
         )
-        update.takeIf {
+        return update.takeIf {
             it.versionCode > BuildConfig.VERSION_CODE && it.sha256.length == 64 && Config.isSite(Uri.parse(it.apk))
         }
-    }.getOrNull()
+    }
 
     /** קריאת רשת. מוריד, מאמת ומעביר למתקין של המערכת. זורק חריגה אם משהו נכשל. */
     @Synchronized

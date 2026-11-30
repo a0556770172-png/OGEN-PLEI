@@ -61,8 +61,6 @@ class MainActivity : AppCompatActivity() {
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     private var pendingDownload: Pair<String, String>? = null
     private var selecting = false
-    private var updateDialog: AlertDialog? = null
-    private var pendingUpdate: Update? = null
 
     private val tabs = mapOf(
         R.id.nav_store to "/",
@@ -124,7 +122,6 @@ class MainActivity : AppCompatActivity() {
         checkWebViewVersion()
         // בהפעלה הראשונה שואלים על הסינון, ואם החיבור נכשל קודם - טוענים שוב אחרי הבחירה
         if (Settings(this).filter == null) Filter.choose(this, false) { retry() }
-        checkForUpdate()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -534,57 +531,15 @@ class MainActivity : AppCompatActivity() {
         AlertDialog.Builder(this).setMessage(R.string.webview_old).setPositiveButton(R.string.ok, null).show()
     }
 
-    private fun checkForUpdate() {
-        thread {
-            val update = Updater.check() ?: return@thread
-            runOnUiThread { offerUpdate(update) }
-        }
-    }
-
-    private fun offerUpdate(update: Update) {
-        if (isFinishing || isDestroyed || updateDialog?.isShowing == true) return
-        val builder = AlertDialog.Builder(this)
-            .setTitle(R.string.update_title)
-            .setMessage(if (update.required) R.string.update_required else R.string.update_body)
-            .setCancelable(!update.required)
-            .setPositiveButton(R.string.update_now) { _, _ -> startUpdate(update) }
-        if (!update.required) builder.setNegativeButton(R.string.later, null)
-        updateDialog = builder.show()
-    }
-
-    private fun startUpdate(update: Update) {
-        if (!Installer.allowed(this)) {
-            // אחרי שמאשרים וחוזרים, ההצעה לעדכן מופיעה שוב
-            pendingUpdate = update
-            toast(R.string.need_install_update)
-            runCatching { startActivity(Installer.permissionScreen(this)) }
-            return
-        }
-        toast(R.string.update_downloading)
-        thread {
-            val ok = runCatching { Updater.downloadAndInstall(applicationContext, update) }.isSuccess
-            if (!ok) runOnUiThread {
-                toast(R.string.update_failed)
-                if (update.required) offerUpdate(update)
-            }
-        }
-    }
-
     private fun toast(message: Int) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
     override fun onResume() {
         super.onResume()
         web.onResume()
         ClientIdentity.apply()
-        AppState.inForeground = true
-        pendingUpdate?.let {
-            pendingUpdate = null
-            offerUpdate(it)
-        }
     }
 
     override fun onPause() {
-        AppState.inForeground = false
         CookieManager.getInstance().flush()
         web.onPause()
         super.onPause()

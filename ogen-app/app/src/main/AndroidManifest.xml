@@ -74,6 +74,11 @@
             android:exported="false"
             android:launchMode="singleTop" />
 
+        <activity
+            android:name=".UpdateActivity"
+            android:exported="false"
+            android:launchMode="singleTop" />
+
         <receiver
             android:name=".InstallReceiver"
             android:exported="false" />
