@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { CLIENT_COOKIE, blockedClientPage, shouldBlockClient } from "@/lib/clientGuard";
 
 const PROTECTED_PREFIXES = ["/dashboard"];
 
@@ -30,6 +31,15 @@ export async function middleware(request: NextRequest) {
   if (request.nextUrl.hostname === OLD_VERCEL_HOSTNAME) {
     const target = new URL(request.nextUrl.pathname + request.nextUrl.search, NEW_SITE_ORIGIN);
     return NextResponse.redirect(target, 308);
+  }
+
+  // רק דפדפנים והלקוחות הרשמיים (ראו lib/clientGuard.ts). קובץ האפליקציה ואישור הקישורים פתוחים תמיד.
+  const publicFile = /^\/(app\/|\.well-known\/|app-version\.json$)/.test(request.nextUrl.pathname);
+  if (!publicFile && (await shouldBlockClient(request.headers, request.cookies.get(CLIENT_COOKIE)?.value))) {
+    return new NextResponse(blockedClientPage(), {
+      status: 403,
+      headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }
+    });
   }
 
   // טעינה מקדימה של קישור (Link prefetch) - לא ניווט אמיתי; הבדיקה המלאה תרוץ בניווט עצמו.

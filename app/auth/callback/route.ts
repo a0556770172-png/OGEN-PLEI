@@ -3,6 +3,22 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { grantReferralIfPending, extractClientIp, linkReferralFromCookie } from "@/lib/referral";
 import { safeRedirect } from "@/lib/safeRedirect";
 
+function returnToApp(searchParams: URLSearchParams) {
+  const params = new URLSearchParams(searchParams);
+  params.delete("app");
+  // URLSearchParams מקודד כל תו מיוחד, כך שאין אפשרות להזריק HTML/סקריפט לדף
+  const link = `ogenplay://auth/callback?${params.toString()}`;
+  const html = `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>חזרה לאפליקציה</title></head>
+<body style="margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:#0a0b10;color:#f3f4f6;font-family:sans-serif">
+<p>ההתחברות הצליחה.</p>
+<a href="${link.replace(/&/g, "&amp;")}" style="background:#7c5cff;color:#fff;padding:14px 28px;border-radius:14px;text-decoration:none;font-weight:bold">חזרה לאפליקציה</a>
+<script>location.replace(${JSON.stringify(link)})</script></body></html>`;
+  return new NextResponse(html, {
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" }
+  });
+}
+
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   // חשוב: לא משתמשים ב-origin של new URL(request.url) - מאחורי nginx זה לפעמים
@@ -14,6 +30,10 @@ export async function GET(request: Request) {
   const code = searchParams.get("code");
   const isRecovery = searchParams.get("flow") === "recovery";
   const isOAuth = searchParams.get("flow") === "oauth";
+
+  // התחברות Google מתוך אפליקציית האנדרואיד: ההתחברות עצמה נעשית בדפדפן (Google חוסם אותה בתוך
+  // אפליקציה), אבל את הקוד רק האפליקציה יכולה להמיר לסשן - אז מחזירים אותו אליה בלי לגעת בו.
+  if (searchParams.get("app") === "1") return returnToApp(searchParams);
 
   if (code) {
     const supabase = createServerSupabase();

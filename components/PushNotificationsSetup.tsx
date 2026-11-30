@@ -88,6 +88,13 @@ export default function PushNotificationsSetup({ variant = "icon" }: { variant?:
   }
 
   if (!supported) {
+    if (variant === "full" && typeof navigator !== "undefined" && navigator.userAgent.includes("OgenPlayApp/")) {
+      return (
+        <p className="rounded-xl border border-border bg-surface2/50 px-3 py-2 text-xs text-gray-500">
+          באפליקציה ההתראות מגיעות ישירות למכשיר. אפשר להפעיל או לכבות אותן בהגדרות המכשיר.
+        </p>
+      );
+    }
     if (variant === "full") {
       return (
         <p className="rounded-xl border border-border bg-surface2/50 px-3 py-2 text-xs text-gray-500">

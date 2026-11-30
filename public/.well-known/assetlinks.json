@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.ogenplay.app",
+      "sha256_cert_fingerprints": ["51:A8:AF:A8:37:A7:41:44:59:AC:F7:89:F8:38:0A:E3:7C:11:5C:89:86:BC:A9:60:B8:14:4A:13:28:34:E0:E1"]
+    }
+  }
+]

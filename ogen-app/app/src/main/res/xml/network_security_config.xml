@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<network-security-config>
+    <!-- רק HTTPS. "user" נדרש כדי שהאפליקציה תעבוד אצל מי שמשתמש בסינון תוכן (נטפרי וכד'),
+         שמתקין תעודת אבטחה משלו במכשיר. בלי זה האפליקציה לא תתחבר בכלל במכשירים האלה. -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<paths>
+    <!-- אנדרואיד 9 ומטה בלבד: תיקיית ההורדות הציבורית -->
+    <external-path name="downloads" path="Download/" />
+</paths>
