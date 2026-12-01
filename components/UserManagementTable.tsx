@@ -153,6 +153,17 @@ export default function UserManagementTable({ profiles, isAdmin = false }: { pro
     await act(id, "adjust_points", { pointsDelta: sign * amount });
   }
 
+  async function grantProMax(p: Profile) {
+    const note = p.role === "user" ? "\n\nהמשתמש יהפוך גם למפתח, כדי שיוכל להשתמש במסלול." : "";
+    if (!window.confirm(`לתת PRO MAX ל-"${p.username}"?${note}`)) return;
+    await act(p.id, "make_pro_max");
+  }
+
+  async function removeProMax(id: string, username: string) {
+    if (!window.confirm(`להסיר PRO MAX מ-"${username}"? המסלול לא יינתן שוב אוטומטית.`)) return;
+    await act(id, "remove_pro_max");
+  }
+
   // צוות פיקוח לא יכול למחוק ישירות - הכפתור מגיש בקשת מחיקה שממתינה לאישור מנהל.
   async function requestDeleteUser(id: string, username: string) {
     const ok = window.confirm(`לשלוח בקשה למנהל למחיקת המשתמש "${username}"? המשתמש לא יימחק עד שהמנהל יאשר.`);
@@ -337,11 +348,11 @@ export default function UserManagementTable({ profiles, isAdmin = false }: { pro
                           <button title="הפיכה למפתח PRO" onClick={() => act(p.id, "make_pro")} className="rounded-lg p-1.5 text-gold hover:bg-gold/10"><Crown className="h-4 w-4" /></button>
                         )
                       )}
-                      {isAdmin && (p.role === "developer" || p.is_pro_max) && (
+                      {isAdmin && (
                         p.is_pro_max ? (
-                          <button title="הסרת PRO MAX (לא יינתן שוב אוטומטית)" onClick={() => act(p.id, "remove_pro_max")} className="rounded-lg bg-purple-500/10 p-1.5 text-gray-400 hover:bg-surface2"><Gem className="h-4 w-4" /></button>
+                          <button title="הסרת PRO MAX (לא יינתן שוב אוטומטית)" onClick={() => removeProMax(p.id, p.username)} className="flex items-center gap-1 whitespace-nowrap rounded-lg border border-border px-2 py-1 text-xs font-bold text-gray-400 hover:bg-surface2"><Gem className="h-3.5 w-3.5" /> הסרת PRO MAX</button>
                         ) : (
-                          <button title="מתן PRO MAX" onClick={() => act(p.id, "make_pro_max")} className="rounded-lg p-1.5 text-purple-400 hover:bg-purple-500/10"><Gem className="h-4 w-4" /></button>
+                          <button title="מתן PRO MAX" onClick={() => grantProMax(p)} className="flex items-center gap-1 whitespace-nowrap rounded-lg border border-purple-500/40 bg-purple-500/10 px-2 py-1 text-xs font-bold text-purple-400 hover:bg-purple-500/20"><Gem className="h-3.5 w-3.5" /> מתן PRO MAX</button>
                         )
                       )}
                       {p.role !== "admin" && (

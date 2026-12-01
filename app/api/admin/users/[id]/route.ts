@@ -241,7 +241,13 @@ export async function PATCH(request: Request, { params }: { params: { id: string
       if (target?.is_pro_max) { patch.is_pro_max = false; patch.pro_max_status = "revoked"; }
       break;
     }
-    case "make_pro_max": Object.assign(patch, proMaxPatch("granted")); break;
+    // המסלול שייך למפתחים, ולכן מי שהוא "משתמש" רגיל הופך גם למפתח (שאר התפקידים לא משתנים).
+    case "make_pro_max": {
+      Object.assign(patch, proMaxPatch("granted"));
+      const { data: target } = await admin.from("profiles").select("role").eq("id", params.id).single();
+      if (target?.role === "user") patch.role = "developer";
+      break;
+    }
     case "remove_pro_max": patch.is_pro_max = false; patch.pro_max_status = "revoked"; break;
     case "grant_attachments": patch.can_send_attachments = true; break;
     case "revoke_attachments": patch.can_send_attachments = false; break;
