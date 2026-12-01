@@ -2,23 +2,42 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { requireProfile, isStaff } from "@/lib/auth-helpers";
 import { createAdminSupabase } from "@/lib/supabase/admin";
-import { extractApkIcon } from "@/lib/extractIcon";
+import { createDownloadUrl, BUCKETS } from "@/lib/r2";
+import { extractIconFromUpload } from "@/lib/extractIcon";
+import { isRasterImage } from "@/lib/icon/image";
 
 export const maxDuration = 60;
 export const runtime = "nodejs";
 
-// חילוץ אייקון "למפרע" לאפליקציות שכבר פורסמו בלי אייקון (למשל אפליקציות שאושרו לפני
-// שהמנגנון הזה חובר גם לזרימת אישור הצעות).
-//
-// חשוב: אפליקציה אחת בלבד בכל קריאה, לא יותר! ב-Vercel Hobby, כל בקשת שרת מוגבלת בפועל
-// ל-10 שניות בלי קשר למה שכתוב כאן בקוד. אם היינו מעבדים כמה אפליקציות ברצף בבקשה אחת,
-// אפליקציה גדולה אחת שתיתקע (או כמה קטנות ביחד) הייתה גורמת לכל הבקשה "להיעלם" בלי שום
-// תוצאה בכלל - זה בדיוק מה שגרם לתחושת "לא עובד בכלל / עובד רק לפעמים". עכשיו כל קריאה
-// מטפלת רק באפליקציה אחת (עם טיימאאוט פנימי משלה, ראו lib/extractIcon.ts), כך שהיא כמעט
-// תמיד תספיק לחזור בזמן עם תוצאה ברורה - הפאנל בצד הלקוח כבר קורא לזה שוב אוטומטית ברצף.
-const BATCH_SIZE = 1;
+// בעבר נשמרו כ"אייקון" גם קבצים שאינם תמונה (ה-XML של אייקון אדפטיבי). מאתרים אותם ומסמנים
+// את האפליקציה כחסרת אייקון, כדי שהחילוץ ירוץ עליה מחדש. אם הבדיקה עצמה נכשלת - לא נוגעים.
+async function clearBrokenIcons(admin: ReturnType<typeof createAdminSupabase>): Promise<number> {
+  const { data } = await admin.from("apps").select("id, icon_key").like("icon_key", "%-auto-extracted.%");
+  const list = data ?? [];
+  let cleared = 0;
+  for (let i = 0; i < list.length; i += 8) {
+    await Promise.all(
+      list.slice(i, i + 8).map(async (app) => {
+        try {
+          const url = await createDownloadUrl(BUCKETS.assets, app.icon_key as string);
+          const res = await fetch(url, { cache: "no-store", headers: { Range: "bytes=0-15" }, signal: AbortSignal.timeout(8000) });
+          if (!res.ok) return;
+          if (isRasterImage(Buffer.from(await res.arrayBuffer()))) return;
+          const { error } = await admin.from("apps").update({ icon_key: null }).eq("id", app.id).eq("icon_key", app.icon_key);
+          if (!error) cleared++;
+        } catch {
+          // לא הצלחנו לבדוק - משאירים כמו שזה
+        }
+      })
+    );
+  }
+  return cleared;
+}
 
-export async function POST() {
+// חילוץ אייקון "למפרע" לאפליקציות ותוכנות שכבר פורסמו בלי אייקון.
+// אפליקציה אחת בכל קריאה, כדי שכל קריאה תחזור בזמן. הלקוח שולח ב-skip את אלה שכבר נכשלו,
+// אחרת אותה אפליקציה הייתה נבחרת שוב ושוב.
+export async function POST(request: Request) {
   const result = await requireProfile();
   if ("error" in result) return NextResponse.json({ error: result.error }, { status: result.status });
   const { profile } = result;
@@ -27,74 +46,60 @@ export async function POST() {
     return NextResponse.json({ error: "אין הרשאה" }, { status: 403 });
   }
 
+  const body = await request.json().catch(() => ({}));
+  const skip: string[] = Array.isArray(body?.skip)
+    ? body.skip.filter((id: unknown) => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id)).slice(0, 500)
+    : [];
+
   const admin = createAdminSupabase();
   const startedAt = Date.now();
-  const { data: candidates } = await admin
-    .from("apps")
-    .select("id, name, developer_id, file_key")
-    .is("icon_key", null)
-    .neq("status", "archived")
-    // "%.apk" לא תופס קבצי ".apks" (חבילת APK מרובת-קבצים שנפוצה בהצעות שהורדו מ-APKPure) -
-    // בלעדי ה-or הזה אפליקציות כאלה נעלמות בשקט מרשימת המועמדים, בלי שום שגיאה, וזה בדיוק מה
-    // שגרם ל"0 הצליחו, 0 נכשלו" אצל כל האפליקציות הישנות שהגיעו מהצעות עם קובץ .apks.
-    .or("file_key.ilike.%.apk,file_key.ilike.%.apks")
-    .limit(BATCH_SIZE);
+  const repaired = body?.checkBroken === true ? await clearBrokenIcons(admin) : 0;
 
-  const list = candidates ?? [];
+  const missing = (columns: string, head = false) => {
+    let query = admin
+      .from("apps")
+      .select(columns, head ? { count: "exact", head: true } : undefined)
+      .is("icon_key", null)
+      .not("file_key", "is", null)
+      .neq("status", "archived");
+    if (skip.length) query = query.not("id", "in", `(${skip.join(",")})`);
+    return query;
+  };
+
+  const { data } = await missing("id, name, developer_id, file_key").limit(1);
+  const app = (data as unknown as { id: string; name: string; developer_id: string; file_key: string }[] | null)?.[0];
+
   const results: { id: string; name: string; ok: boolean; reason?: string; detail?: string; ms: number }[] = [];
-
-  for (const app of list) {
-    const appStartedAt = Date.now();
-    try {
-      const iconResult = await extractApkIcon(app.file_key, app.developer_id);
-      // חשוב: הבדיקה חייבת להיות "!== null" ולא בדיקת אמת רגילה (if (iconResult.iconKey)) -
-      // כי מבחינת טיפוסי TypeScript, מחרוזת ריקה היא גם היא "falsy", אז בדיקת אמת רגילה לא
-      // מצליחה לצמצם (narrow) את הטיפוס באופן ודאי, וזה גרם לשגיאת קומפילציה על .reason
-      // שהפילה את כל הבנייה ב-Vercel בלי שום שגיאה גלויה מלבד "Command npm run build exited with 1".
-      if (iconResult.iconKey !== null) {
-        await admin.from("apps").update({ icon_key: iconResult.iconKey }).eq("id", app.id);
-        results.push({ id: app.id, name: app.name, ok: true, ms: Date.now() - appStartedAt });
-      } else {
-        results.push({
-          id: app.id,
-          name: app.name,
-          ok: false,
-          reason: iconResult.reason,
-          detail: iconResult.detail,
-          ms: Date.now() - appStartedAt
-        });
+  if (app) {
+    const iconResult = await extractIconFromUpload(app.file_key, app.developer_id);
+    let ok = false;
+    let reason: string | undefined;
+    let detail: string | undefined;
+    // "!== null" ולא בדיקת אמת, כדי ש-TypeScript יצמצם את הטיפוס
+    if (iconResult.iconKey !== null) {
+      const { error } = await admin.from("apps").update({ icon_key: iconResult.iconKey }).eq("id", app.id);
+      ok = !error;
+      if (error) {
+        reason = "save-failed";
+        detail = error.message;
       }
-    } catch (err: any) {
-      results.push({
-        id: app.id,
-        name: app.name,
-        ok: false,
-        reason: "exception",
-        detail: String(err?.message || err),
-        ms: Date.now() - appStartedAt
-      });
+    } else {
+      reason = iconResult.reason;
+      detail = iconResult.detail;
     }
+    results.push({ id: app.id, name: app.name, ok, reason, detail, ms: Date.now() - startedAt });
+    if (ok) revalidatePath("/");
+    else skip.push(app.id);
   }
 
-  if (results.some((r) => r.ok)) {
-    revalidatePath("/");
-  }
-
-  const { count: remaining } = await admin
-    .from("apps")
-    .select("id", { count: "exact", head: true })
-    .is("icon_key", null)
-    .neq("status", "archived")
-    // "%.apk" לא תופס קבצי ".apks" (חבילת APK מרובת-קבצים שנפוצה בהצעות שהורדו מ-APKPure) -
-    // בלעדי ה-or הזה אפליקציות כאלה נעלמות בשקט מרשימת המועמדים, בלי שום שגיאה, וזה בדיוק מה
-    // שגרם ל"0 הצליחו, 0 נכשלו" אצל כל האפליקציות הישנות שהגיעו מהצעות עם קובץ .apks.
-    .or("file_key.ilike.%.apk,file_key.ilike.%.apks");
+  const { count: remaining } = await missing("id", true);
 
   return NextResponse.json({
     processed: results.length,
     succeeded: results.filter((r) => r.ok).length,
     failed: results.filter((r) => !r.ok),
     results,
+    repaired,
     remaining: remaining ?? 0,
     batchMs: Date.now() - startedAt
   });

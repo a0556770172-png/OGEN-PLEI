@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { UploadCloud, Loader2, AlertCircle, CheckCircle2, FileArchive, Image as ImageIcon, Sparkles, ShieldAlert, RefreshCw, X, Link2, Images, Lock, Users } from "lucide-react";
 import RichTextEditor from "@/components/RichTextEditor";
 import UploadSuccess from "@/components/UploadSuccess";
-import { putToR2, extractIconFailureReason } from "@/lib/uploadHelpers";
+import { putToR2, extractIconFailureReason, AUTO_ICON_FILE } from "@/lib/uploadHelpers";
 import { MIN_ANDROID_VERSIONS } from "@/lib/androidVersions";
 import { parseApkForForm } from "@/lib/apkManifest";
 import FileKindNotice from "@/components/FileKindNotice";
@@ -15,8 +15,6 @@ import type { AppRow, Category } from "@/types/database";
 import { LIMITS } from "@/lib/constants";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-// גודל מקסימלי לחילוץ אייקון/שם חבילה אוטומטי (זהה ל-lib/extractIcon.ts בשרת)
-const MAX_AUTO_EXTRACT_BYTES = 35 * 1024 * 1024;
 
 // תצוגה מקדימה קטנה של תמונה שנבחרה (עם כפתור הסרה)
 function Thumb({ file, onRemove, className = "h-20 w-20" }: { file: File; onRemove: () => void; className?: string }) {
@@ -218,6 +216,7 @@ export default function AppUploadForm({
   const [pendingAppId, setPendingAppId] = useState<string | null>(null);
   const [followUpIcon, setFollowUpIcon] = useState<File | null>(null);
   const [savingIcon, setSavingIcon] = useState(false);
+  const [extractNote, setExtractNote] = useState<string | null>(null);
   const [doneNote, setDoneNote] = useState<string | undefined>(undefined);
 
   useEffect(() => {
@@ -251,10 +250,8 @@ export default function AppUploadForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // קבצי APK/APKS גדולים מ-MAX_AUTO_EXTRACT_BYTES כמעט אף פעם לא מספיקים לעבור חילוץ בזמן
-  // בשרת, אז אין טעם אפילו לנסות - עדיף לבקש אייקון ידני כבר עכשיו במקום אחרי כישלון.
-  const isApkFile = !!file && (file.name.toLowerCase().endsWith(".apk") || file.name.toLowerCase().endsWith(".apks"));
-  const canAutoExtract = isApkFile && !!file && file.size <= MAX_AUTO_EXTRACT_BYTES;
+  // מאנדרואיד ומתוכנות ווינדוס השרת מחלץ אייקון בעצמו (בכל גודל); מקובץ אחר - חובה לצרף תמונה.
+  const canAutoExtract = !!file && AUTO_ICON_FILE.test(file.name);
   // בעדכון - בלי אייקון חדש פשוט נשאר האייקון הקיים של האפליקציה.
   const iconRequiredNow = !isUpdate && !!file && !icon && !canAutoExtract;
 
@@ -269,11 +266,7 @@ export default function AppUploadForm({
       return;
     }
     if (iconRequiredNow) {
-      setError(
-        !isApkFile
-          ? "לקובץ תוכנה (לא APK) אין אפשרות לחלץ אייקון אוטומטית - חובה להעלות תמונת אייקון ידנית לפני השליחה. אפשר גם ליצור אחת בעזרת AI."
-          : "קובץ ה-APK גדול מ-35MB, ולכן חילוץ אייקון אוטומטי לא יצליח - חובה להעלות תמונת אייקון ידנית לפני השליחה. אפשר גם ליצור אחת בעזרת AI."
-      );
+      setError("מקובץ מהסוג הזה אי אפשר לחלץ אייקון אוטומטית - חובה להעלות תמונת אייקון ידנית לפני השליחה. אפשר גם ליצור אחת בעזרת AI.");
       return;
     }
     setShowConfirm(true);
@@ -312,7 +305,8 @@ export default function AppUploadForm({
       let iconUploadFailed = false;
       let uploadedIconKey: string | null = null;
       let packageName: string | undefined;
-      const isApkUpload = file.name.toLowerCase().endsWith(".apk") || file.name.toLowerCase().endsWith(".apks");
+      let extractFailure: string | null = null;
+      const isApkUpload = /\.(apk|apks|xapk|apkm)$/i.test(file.name);
       if (icon && initJson.iconUploadUrl) {
         try {
           await putToR2(initJson.iconUploadUrl, icon);
@@ -320,8 +314,8 @@ export default function AppUploadForm({
         } catch {
           iconUploadFailed = true;
         }
-      } else if (!isUpdate && (file.name.toLowerCase().endsWith(".apk") || file.name.toLowerCase().endsWith(".apks"))) {
-        // לא הועלה אייקון ידנית — ננסה לחלץ אוטומטית מתוך קובץ ה-APK/APKS עצמו.
+      } else if (!isUpdate && canAutoExtract) {
+        // לא הועלה אייקון ידנית — ננסה לחלץ אוטומטית מתוך קובץ ההתקנה עצמו.
         setStatus("extracting-icon");
         try {
           const extractRes = await fetch("/api/apps/extract-icon", {
@@ -334,6 +328,7 @@ export default function AppUploadForm({
             uploadedIconKey = extractJson.iconKey;
           }
           if (extractRes.ok && extractJson?.packageName) packageName = extractJson.packageName;
+          if (!uploadedIconKey) extractFailure = extractIconFailureReason(extractJson?.reason);
         } catch {
           // מתעלמים בכוונה — ננסה שוב ידנית בשלב הבא אם באמת אין אייקון
         }
@@ -342,7 +337,7 @@ export default function AppUploadForm({
 
       // אייקון הועלה ידנית (או שהחילוץ לא החזיר שם חבילה) - עדיין קוראים את שם החבילה מה-APK,
       // כדי לבנות את כתובת העמוד של האפליקציה (/apps/com.myapp)
-      if (!isUpdate && isApkUpload && !packageName && file.size <= MAX_AUTO_EXTRACT_BYTES) {
+      if (!isUpdate && isApkUpload && !packageName) {
         try {
           const pkgRes = await fetch("/api/apps/extract-icon", {
             method: "POST",
@@ -419,6 +414,7 @@ export default function AppUploadForm({
         setStatus("done");
       } else {
         setPendingAppId(finalizeJson.app.id);
+        setExtractNote(extractFailure);
         setStatus("needs-icon");
       }
     } catch (err: any) {
@@ -517,6 +513,7 @@ export default function AppUploadForm({
                 האפליקציה כבר נשלחה לבדיקה, אבל לא הצלחנו למצוא לה אייקון (לא הועלה ידנית, וגם לא הצלחנו לחלץ אחד
                 אוטומטית מתוך הקובץ). כדי שהיא תתפרסם בצורה מסודרת, נא להעלות תמונה עכשיו.
               </p>
+              {extractNote && <p className="text-xs text-gray-400">הסיבה: {extractNote}</p>}
               <div className="flex items-start gap-1.5 text-xs text-gray-400">
                 <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary-light" />
                 <span>לא חייבת להיות דווקא האייקון הרשמי של האפליקציה - אפשר גם תמונה שנוצרה ב-AI, העיקר שהיא תשקף את מטרת האפליקציה.</span>
@@ -697,16 +694,14 @@ export default function AppUploadForm({
                 <div className="mt-1.5 flex items-start gap-1.5 text-xs text-gold">
                   <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   <span>
-                    {!isApkFile
-                      ? "קובץ תוכנה (לא APK) - אין דרך לחלץ ממנו אייקון אוטומטית."
-                      : "קובץ ה-APK גדול מ-35MB - חילוץ אוטומטי לא יספיק לרוץ בזמן."}{" "}
+                    מקובץ מהסוג הזה אי אפשר לחלץ אייקון אוטומטית.{" "}
                     חובה להעלות תמונה כאן לפני השליחה. אפשר גם ליצור אייקון בעזרת AI (למשל ChatGPT/Copilot) - לא חייב להיות דווקא האייקון הרשמי.
                   </span>
                 </div>
               ) : isUpdate ? (
                 <p className="mt-1.5 text-xs text-gray-500">אם לא תעלו אייקון חדש - יישאר האייקון הקיים של האפליקציה.</p>
               ) : (
-                <p className="mt-1.5 text-xs text-gray-500">אם לא תעלו אייקון וקובץ האפליקציה הוא APK/APKS עד 35MB, ננסה לחלץ אותו אוטומטית מתוך הקובץ עצמו.</p>
+                <p className="mt-1.5 text-xs text-gray-500">אם לא תעלו אייקון, ננסה לחלץ אותו אוטומטית מתוך קובץ ההתקנה (APK, ‏EXE, ‏MSI ועוד).</p>
               )}
             </div>
 

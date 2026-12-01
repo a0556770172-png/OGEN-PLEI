@@ -30,9 +30,9 @@ export interface ApkFormInfo {
 }
 
 // זיהוי אוטומטי של גרסת אנדרואיד/גרסה מתוך APK בדפדפן.
-// מושבת כרגע: app-info-parser עושה require('fs') ולא ניתן לאגד אותו לדפדפן (שבר את הבנייה).
+// מושבת כרגע.
 // הפונקציה נשארת כ-hook - הטפסים כבר מטפלים ב-{} (נופלים לבחירה ידנית).
-// TODO: לממש דרך נתיב שרת שקורא רק את AndroidManifest.xml מה-APK ב-R2, או פרסר AXML קליל.
+// TODO: לממש עם lib/icon/axml.ts (קריאת AndroidManifest.xml בלבד).
 export async function parseApkForForm(_file: File): Promise<ApkFormInfo> {
   return {};
 }

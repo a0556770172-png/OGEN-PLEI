@@ -21,19 +21,24 @@ export async function putToR2(url: string, file: File) {
   }
 }
 
+// סוגי הקבצים שהשרת יודע לחלץ מהם אייקון (lib/icon): אנדרואיד, תוכנות ווינדוס, ו-ZIP שמכיל תוכנה.
+export const AUTO_ICON_FILE = /\.(apk|apks|xapk|apkm|exe|msi|msix|msixbundle|appx|appxbundle|zip)$/i;
+
 // טקסט הסבר קריא-אדם לקוד הסיבה שמחזיר /api/apps/extract-icon כשלא הצליח לחלץ אייקון.
 export function extractIconFailureReason(reason?: string): string | null {
   switch (reason) {
     case "no-icon-found":
-      return "לא נמצא אייקון בקובץ (ייתכן שמדובר באייקון אדפטיבי מודרני שהמערכת עדיין לא תומכת בו).";
-    case "unsupported-icon-format":
-      return "פורמט האייקון שנמצא בקובץ אינו נתמך.";
+      return "בתוך הקובץ אין אייקון.";
+    case "unsupported-file":
+      return "מסוג הקובץ הזה אי אפשר לחלץ אייקון.";
     case "icon-upload-failed":
       return "האייקון חולץ אך העלאתו לאחסון נכשלה.";
     case "parse-error":
-      return "לא הצלחנו לפענח את קובץ ה-APK.";
-    case "not-apk":
-      return null;
+      return "לא הצלחנו לקרוא את הקובץ (ייתכן שהוא פגום).";
+    case "file-missing":
+      return "הקובץ לא נמצא באחסון.";
+    case "timeout":
+      return "חילוץ האייקון לקח יותר מדי זמן.";
     default:
       return reason ? "חילוץ האייקון נכשל מסיבה לא ידועה." : null;
   }

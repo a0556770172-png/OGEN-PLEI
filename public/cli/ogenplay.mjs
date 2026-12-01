@@ -14,7 +14,7 @@ const SERVER = (process.env.OGENPLAY_URL || "https://ogenplay.com").replace(/\/+
 const HOME_DIR = process.env.OGENPLAY_HOME || path.join(os.homedir(), ".ogenplay");
 const CONFIG_FILE = path.join(HOME_DIR, "config.json");
 const SKILL_DIR = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude"), "skills", "ogenplay");
-const MAX_AUTO_EXTRACT_BYTES = 35 * 1024 * 1024;
+const AUTO_ICON_FILE = /\.(apk|apks|xapk|apkm|exe|msi|msix|msixbundle|appx|appxbundle|zip)$/i;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const IMAGE_TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif" };
 const PC_ANDROID_LABEL = "לא רלוונטי (תוכנה למחשב)";
@@ -35,7 +35,7 @@ const HELP = `כלי ההעלאה של עוגן פליי
     --category <ערך>           קטגוריה (ראו me). ברירת מחדל: general
     --short "תיאור קצר"
     --description "טקסט"       או --description-file <קובץ טקסט>
-    --icon <תמונה>             חובה לתוכנות ול-APK מעל 35MB
+    --icon <תמונה>             בלי זה האייקון מחולץ מקובץ ההתקנה (APK/EXE/MSI ועוד)
     --screenshot <תמונה>       אפשר לחזור על האפשרות כמה פעמים
     --offline <offline|online|unknown>
     --netfree                  מותאם נטפרי (עבר עריכה להמעטת פרסומות)
@@ -314,8 +314,8 @@ async function upload(positional, flags) {
   const screenshots = [];
   for (const s of flags.screenshot ?? []) screenshots.push(await imageInfo(s, "צילום המסך"));
 
-  const canAutoExtract = /\.apks?$/i.test(file.name) && file.size <= MAX_AUTO_EXTRACT_BYTES;
-  if (!icon && !canAutoExtract) fail("חובה לצרף אייקון (--icon): אפשר לחלץ אוטומטית רק מקובץ APK עד 35MB");
+  const canAutoExtract = AUTO_ICON_FILE.test(file.name);
+  if (!icon && !canAutoExtract) fail("חובה לצרף אייקון (--icon): מקובץ מהסוג הזה אי אפשר לחלץ אוטומטית");
 
   const token = await requireToken();
   const me = await api("/api/cli/me", { token });
@@ -373,6 +373,7 @@ async function upload(positional, flags) {
       const extracted = await api("/api/apps/extract-icon", { method: "POST", token, body: { fileKey: init.fileKey, packageOnly: !!icon } });
       if (!icon && extracted.iconKey) iconKey = extracted.iconKey;
       packageName ||= extracted.packageName;
+      if (!icon && !iconKey) warnings.push("לא הצלחנו לחלץ אייקון מהקובץ - אפשר להוסיף אייקון בעריכת האפליקציה באתר");
     } catch {
       // לא קריטי
     }

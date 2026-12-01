@@ -7,6 +7,7 @@ import { sanitizeUserHtml } from "@/lib/sanitizeHtml";
 import { platformOverrideFor } from "@/lib/fileKind";
 import { createVersionProposal, approveVersionProposal } from "@/lib/versionProposals";
 import { verifyUploadedFile } from "@/lib/uploadVerify";
+import { iconForNewVersion } from "@/lib/extractIcon";
 
 // שלב 2 של "עדכן את האפליקציה": שומר את הגרסה החדשה כהצעה ממתינה לאישור הצוות. האפליקציה
 // החיה לא משתנה עד האישור. באישור - המעלה הופך לבעלים (ראו lib/versionProposals.ts).
@@ -16,7 +17,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
   const { user, profile } = result;
 
   const admin = createAdminSupabase();
-  const { data: app } = await admin.from("apps").select("id, status, source").eq("id", params.id).single();
+  const { data: app } = await admin.from("apps").select("id, status, source, icon_key").eq("id", params.id).single();
   if (!app) return NextResponse.json({ error: "האפליקציה לא נמצאה" }, { status: 404 });
   if (app.status !== "approved" || app.source !== "public_suggestion") {
     return NextResponse.json({ error: "אפשר לעדכן כך רק אפליקציה ציבורית שמפורסמת בחנות" }, { status: 403 });
@@ -43,6 +44,8 @@ export async function POST(request: Request, { params }: { params: { id: string 
   if ("error" in uploaded) return NextResponse.json({ error: uploaded.error }, { status: uploaded.status });
   const fileSize = uploaded.size;
 
+  const newIconKey = iconKey || app.icon_key ? iconKey : await iconForNewVersion(uploaded.key, user.id);
+
   let proposal;
   try {
     proposal = await createVersionProposal({
@@ -53,7 +56,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
       file_key: uploaded.key,
       file_name: String(fileName),
       file_size_bytes: fileSize,
-      icon_key: iconKey ?? null,
+      icon_key: newIconKey ?? null,
       name: String(name).trim().slice(0, 120),
       short_description: String(shortDescription ?? "").slice(0, 140),
       description_html: sanitizeUserHtml(descriptionHtml ?? ""),

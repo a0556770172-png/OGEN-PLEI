@@ -45,11 +45,17 @@ export default function IconBackfillPanel() {
     }
   }
 
-  async function runOnce() {
+  // totals נגרר בין הקריאות: הפונקציה קוראת לעצמה, ו-state של React היה מגיע ישן
+  async function runOnce(skip: string[] = [], totals = { ok: 0, failed: 0 }) {
     const batchStarted = Date.now();
-    pushLog("שולח בקשה לחלץ אצווה נוספת (עד 8 אפליקציות)...");
+    pushLog("מחלץ אייקון מהקובץ הבא...");
     try {
-      const res = await fetch("/api/admin/apps/backfill-icons", { method: "POST" });
+      const res = await fetch("/api/admin/apps/backfill-icons", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        // בקריאה הראשונה גם מאתרים אייקונים פגומים שנשמרו בעבר
+        body: JSON.stringify({ skip, checkBroken: totals.ok + totals.failed === 0 })
+      });
       const json = await res.json();
       if (!res.ok) {
         pushLog(json.error || "שגיאה בחילוץ האייקונים", "fail");
@@ -61,6 +67,8 @@ export default function IconBackfillPanel() {
       setRanAtLeastOnce(true);
       setSucceeded((prev) => prev + json.succeeded);
       setFailedCount((prev) => prev + json.failed.length);
+
+      if (json.repaired) pushLog(`אותרו ${json.repaired} אייקונים פגומים - הם יחולצו מחדש.`);
 
       if (json.processed === 0) {
         pushLog("לא נמצאו יותר אפליקציות שחסר להן אייקון. סיום.", "ok");
@@ -86,13 +94,15 @@ export default function IconBackfillPanel() {
         setEtaSec(eta);
         pushLog(`נשארו ${json.remaining} אפליקציות בלי אייקון, ממשיך אוטומטית... (הערכה: כ-${formatSeconds(eta)})`);
         router.refresh();
-        setTimeout(runOnce, 400);
+        const nextSkip = [...skip, ...(json.failed as ResultItem[]).map((f) => f.id)];
+        const nextTotals = { ok: totals.ok + json.succeeded, failed: totals.failed + json.failed.length };
+        setTimeout(() => runOnce(nextSkip, nextTotals), 400);
         return;
       }
 
       setEtaSec(0);
       router.refresh();
-      pushLog(`הסתיים. סה"כ ${succeeded + json.succeeded} הצליחו, ${failedCount + json.failed.length} נכשלו.`, "ok");
+      pushLog(`הסתיים. סה"כ ${totals.ok + json.succeeded} הצליחו, ${totals.failed + json.failed.length} נכשלו.`, "ok");
     } catch {
       pushLog("שגיאת רשת - התהליך נעצר", "fail");
       alert("שגיאה בחילוץ האייקונים");
@@ -125,10 +135,9 @@ export default function IconBackfillPanel() {
         <ImagePlus className="h-4 w-4 text-primary-light" /> חילוץ אייקונים למפרע
       </div>
       <p className="text-xs text-gray-400">
-        מריץ את מנגנון חילוץ האייקון האוטומטי על כל האפליקציות (APK / APKS) שכבר פורסמו בלי אייקון. תהליך אוטומטי, אין
-        צורך להעלות מחדש שום דבר. עובד על אפליקציה אחת בכל פעם (כדי לא לחרוג ממגבלת הזמן של Vercel), אז יכול
-        לקחת כמה דקות אם יש הרבה אפליקציות - אפשר לעקוב אחרי ההתקדמות בלוג למטה. אפליקציות עם קובץ גדול מ-35MB
-        לא ניתנות לחילוץ אוטומטי (יופיע כישלון עם הסיבה "הקובץ גדול מדי") - עבורן יש להעלות אייקון ידנית.
+        מחלץ אייקון לכל האפליקציות והתוכנות שפורסמו בלי אייקון (APK, ‏EXE, ‏MSI ועוד), ומתקן אייקונים פגומים שחולצו
+        בעבר. אין צורך להעלות מחדש שום דבר. עובד על קובץ אחד בכל פעם - אפשר לעקוב אחרי ההתקדמות בלוג למטה. קובץ שאין
+        בתוכו אייקון יופיע ככישלון, ועבורו יש להעלות אייקון ידנית.
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <button onClick={start} disabled={running} className="btn-primary text-sm">

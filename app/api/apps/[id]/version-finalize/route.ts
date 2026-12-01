@@ -11,6 +11,7 @@ import { notifyForApprovedApp } from "@/lib/notifications";
 import { platformOverrideFor } from "@/lib/fileKind";
 import { createVersionProposal } from "@/lib/versionProposals";
 import { verifyUploadedFile } from "@/lib/uploadVerify";
+import { iconForNewVersion } from "@/lib/extractIcon";
 
 // שלב 2: אחרי שהקובץ החדש עלה ל-R2 בהצלחה. כל גרסה חדשה (בדיוק כמו אפליקציה חדשה) עוברת
 // בדיקה ידנית לפני שהיא מתפרסמת:
@@ -75,6 +76,8 @@ export async function POST(request: Request, { params }: { params: { id: string 
   if ("error" in uploaded) return NextResponse.json({ error: uploaded.error }, { status: uploaded.status });
   const fileSize = uploaded.size;
 
+  const newIconKey = app.icon_key ? null : await iconForNewVersion(uploaded.key, app.developer_id);
+
   if (app.status === "approved" && !isAdminUpload) {
     try {
       await createVersionProposal({
@@ -85,7 +88,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
         file_key: uploaded.key,
         file_name: String(fileName),
         file_size_bytes: fileSize,
-        icon_key: null,
+        icon_key: newIconKey,
         name: null,
         short_description: null,
         description_html: null,
@@ -110,6 +113,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
       file_size_bytes: fileSize,
       version: version?.trim() || app.version,
       platform_override: platformOverride,
+      ...(newIconKey ? { icon_key: newIconKey } : {}),
       status: isAdminUpload ? "approved" : "pending",
       review_note: null,
       reviewed_by: isAdminUpload ? user.id : null,

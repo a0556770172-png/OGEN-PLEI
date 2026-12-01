@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requireProfile, isStaff } from "@/lib/auth-helpers";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { addPoints } from "@/lib/points";
-import { extractApkIcon } from "@/lib/extractIcon";
+import { extractIconFromUpload } from "@/lib/extractIcon";
 import { logAudit } from "@/lib/audit";
 import { notifyForApprovedApp } from "@/lib/notifications";
 import { sanitizeUserHtml } from "@/lib/sanitizeHtml";
@@ -88,14 +88,14 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     wonCreationClaim = !!(claimedCreation && claimedCreation.length > 0);
   }
   if (wonCreationClaim) {
-    // מנסים לחלץ אייקון מתוך הקובץ (רק אם זה APK) לפני יצירת הרשומה, כדי שהאפליקציה
+    // מנסים לחלץ אייקון מתוך קובץ ההתקנה לפני יצירת הרשומה, כדי שהאפליקציה
     // תתפרסם מיד עם אייקון ולא תצטרך תיקון ידני מאוחר יותר - רק אם המציע לא כבר העלה
     // אייקון ידנית בטופס עצמו (suggestion.icon_key), כדי לא לבזבז ניסיון חילוץ מיותר.
     let iconKey: string | null = null;
     let packageName: string | null = null;
     try {
       // גם כשהמציע העלה אייקון בעצמו קוראים את שם החבילה (לכתובת /apps/com.myapp), בלי לחלץ אייקון
-      const iconResult = await extractApkIcon(suggestion.file_key, suggestion.suggested_by, !!suggestion.icon_key);
+      const iconResult = await extractIconFromUpload(suggestion.file_key, suggestion.suggested_by, !!suggestion.icon_key);
       if (!suggestion.icon_key && iconResult.iconKey !== null) iconKey = iconResult.iconKey;
       packageName = iconResult.packageName ?? null;
     } catch {

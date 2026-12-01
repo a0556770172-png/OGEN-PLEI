@@ -324,7 +324,7 @@ export default function SuggestAppPage() {
         <div>
           <label className="mb-1.5 flex items-center gap-1.5 text-sm text-gray-400"><ImageIcon className="h-4 w-4" /> אייקון (אופציונלי)</label>
           <input type="file" accept="image/*" onChange={(e) => setIcon(e.target.files?.[0] ?? null)} className="input-field file:ms-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-[#fff]" />
-          <p className="mt-1.5 text-xs text-gray-500">אם לא תעלו אייקון וקובץ ההתקנה הוא APK/APKS, ננסה לחלץ אותו אוטומטית מתוך הקובץ עצמו.</p>
+          <p className="mt-1.5 text-xs text-gray-500">אם לא תעלו אייקון, ננסה לחלץ אותו אוטומטית מתוך קובץ ההתקנה (APK, ‏EXE, ‏MSI ועוד).</p>
         </div>
         <div>
           <label className="mb-1.5 block text-sm text-gray-400">צילומי מסך (אופציונלי, עד 8)</label>
