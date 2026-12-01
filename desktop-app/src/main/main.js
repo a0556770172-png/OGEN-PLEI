@@ -15,11 +15,13 @@ const { shortcut } = require("./menu");
 const ICON = path.join(__dirname, "..", "..", "assets", "icon.png");
 const UI = path.join(__dirname, "..", "ui", "index.html");
 const PARTITION = "persist:ogenplay";
-const OVERLAY_HEIGHT = 40;
+const OVERLAY_HEIGHT = 55;
 
 app.setName("OgenPlay");
 if (!app.isPackaged && process.env.OGEN_USER_DATA) app.setPath("userData", process.env.OGEN_USER_DATA);
-app.setAppUserModelId("com.ogenplay.desktop");
+// להרצת פיתוח מזהה נפרד: קיצור דרך שהיא יוצרת עם המזהה של התוכנה המותקנת מחליף את הסמל שלה
+// בשורת המשימות בסמל של Electron
+app.setAppUserModelId(app.isPackaged ? "com.ogenplay.desktop" : "com.ogenplay.desktop.dev");
 app.userAgentFallback = identity.makeUserAgent(app.userAgentFallback, app.getVersion());
 Menu.setApplicationMenu(null);
 
@@ -31,6 +33,7 @@ let tabs, downloads, watcher, updater, settings, state;
 let quitting = false;
 let pendingLink = deepLinkFrom(process.argv);
 let theme = { light: false, bg: "#0a0b10", surface: "#12141c" };
+let account = null;
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
@@ -103,7 +106,7 @@ function createWindow(hidden) {
     icon: ICON,
     backgroundColor: theme.bg,
     titleBarStyle: "hidden",
-    titleBarOverlay: { color: theme.bg, symbolColor: "#e5e7eb", height: OVERLAY_HEIGHT },
+    titleBarOverlay: { color: theme.surface, symbolColor: "#e5e7eb", height: OVERLAY_HEIGHT },
     webPreferences: {
       preload: path.join(__dirname, "..", "preload", "shell.js"),
       contextIsolation: true,
@@ -278,7 +281,7 @@ function applyTheme(next) {
     primary: color(next.primary, "#7c5cff")
   };
   window.setBackgroundColor(theme.bg);
-  window.setTitleBarOverlay({ color: theme.bg, symbolColor: theme.light ? "#1f2937" : "#e5e7eb", height: OVERLAY_HEIGHT });
+  window.setTitleBarOverlay({ color: theme.surface, symbolColor: theme.light ? "#1f2937" : "#e5e7eb", height: OVERLAY_HEIGHT });
   tabs.setBackground(theme.bg);
   send("app:theme", theme);
 }
@@ -296,6 +299,7 @@ function setUpIpc() {
     send("app:downloads", { list: downloads.snapshot() });
     send("app:watch", watcher.get());
     send("app:update", updater.get());
+    if (account) send("app:account", account);
     sendSettings();
   });
   on("shell:command", fromShell, (_e, name, arg) => command(name, arg));
@@ -346,6 +350,27 @@ function setUpIpc() {
     if (typeof text !== "string" || !text) return;
     require("electron").clipboard.writeText(text.slice(0, 5000));
     send("app:command", { type: "toast", text: "הקישור הועתק" });
+  });
+  on("site:account", fromSite, (_e, next) => {
+    if (!next || typeof next !== "object") return;
+    const text = (v) => (typeof v === "string" ? v.slice(0, 60) : "");
+    account = {
+      known: true,
+      loggedIn: !!next.loggedIn,
+      name: text(next.name),
+      admin: !!next.admin,
+      moderator: !!next.moderator,
+      light: !!next.light,
+      accent: text(next.accent),
+      english: !!next.english
+    };
+    send("app:account", account);
+  });
+  on("shell:site-action", fromShell, (_e, type, value) => {
+    const wc = tabs.active()?.view.webContents;
+    if (wc && urls.isSite(wc.getURL()) && ["logout", "theme", "language", "accent"].includes(type)) {
+      wc.send("site:action", type, String(value || ""));
+    }
   });
   on("site:mouse-nav", fromSite, (_e, direction) => command(direction === "back" ? "back" : "forward"));
 }

@@ -54,8 +54,13 @@ module.exports = async ({ window, tabs, ses, updater, command, send }) => {
     await shot("search");
 
     send("app:command", { type: "panel", name: "settings" });
+    await sleep(900);
     await shot("settings");
+    report.account = await ui("document.querySelector('#account').innerText");
     send("app:command", { type: "panel", name: "settings" });
+    await sleep(500);
+    report.hidden = await wc.executeJavaScript("[...document.querySelectorAll('body > header, body > footer')].map(e=>getComputedStyle(e).display)");
+    report.overflow = await wc.executeJavaScript("[document.documentElement.scrollWidth, document.documentElement.clientWidth]");
 
     send("app:command", { type: "palette" });
     await sleep(800);

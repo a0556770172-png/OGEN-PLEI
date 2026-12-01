@@ -14,6 +14,11 @@
   },
   "build": {
     "appId": "com.ogenplay.desktop",
+    "compression": "maximum",
+    "electronLanguages": [
+      "he",
+      "en-US"
+    ],
     "productName": "OgenPlay",
     "directories": {
       "output": "dist",

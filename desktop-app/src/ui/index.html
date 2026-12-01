@@ -7,16 +7,21 @@
   <link rel="stylesheet" href="shell.css">
 </head>
 <body>
-  <header id="titlebar">
-    <img class="logo" src="../../assets/icon.png" alt="">
-    <div id="tabs" role="tablist"></div>
-    <button class="icon" id="new-tab" title="לשונית חדשה (Ctrl+T)" data-icon="plus"></button>
-  </header>
+  <aside id="sidebar">
+    <div id="brand">
+      <img src="../../assets/icon.png" alt="">
+      <span>עוגן <b>פליי</b></span>
+    </div>
+    <nav id="nav"></nav>
+    <div id="account"></div>
+  </aside>
 
-  <nav id="toolbar">
-    <button class="icon" id="back" title="חזרה (Alt+חץ שמאלה)" data-icon="back"></button>
-    <button class="icon" id="forward" title="קדימה (Alt+חץ ימינה)" data-icon="forward"></button>
-    <button class="icon" id="reload" title="רענון (F5)" data-icon="reload"></button>
+  <header id="top">
+    <div class="group">
+      <button class="icon" id="back" title="חזרה (Alt+חץ שמאלה)" data-icon="back"></button>
+      <button class="icon" id="forward" title="קדימה (Alt+חץ ימינה)" data-icon="forward"></button>
+      <button class="icon" id="reload" title="רענון (F5)" data-icon="reload"></button>
+    </div>
     <button id="omnibox" title="חיפוש מהיר (Ctrl+K)">
       <span data-icon="search"></span><span class="text">חיפוש בחנות ופעולות מהירות</span><kbd>Ctrl K</kbd>
     </button>
@@ -27,15 +32,18 @@
       <button class="icon" id="find-next" title="התוצאה הבאה" data-icon="down"></button>
       <button class="icon" id="find-close" title="סגירה" data-icon="close"></button>
     </div>
-    <button id="update-chip" hidden></button>
-    <button class="icon" id="share" title="העתקת קישור לדף" data-icon="link"></button>
-    <button class="icon" data-panel="downloads" title="הורדות (Ctrl+J)" data-icon="download"><b class="badge" hidden></b></button>
-    <button class="icon" data-panel="updates" title="עדכונים לתוכנות שהורדתם" data-icon="sparkle"><b class="badge" hidden></b></button>
-    <button class="icon" data-panel="settings" title="הגדרות (Ctrl+,)" data-icon="settings"><b class="badge dot" hidden></b></button>
+    <div class="group end">
+      <button id="update-chip" hidden></button>
+      <button class="icon" id="new-tab" title="לשונית חדשה (Ctrl+T)" data-icon="plus"></button>
+      <button class="icon" id="share" title="העתקת קישור לדף" data-icon="link"></button>
+      <button class="icon" data-panel="updates" title="עדכונים לתוכנות שהורדתם" data-icon="sparkle"><b class="badge" hidden></b></button>
+      <button class="icon" data-panel="downloads" title="הורדות (Ctrl+J)" data-icon="download"><b class="badge" hidden></b></button>
+      <button class="icon" data-panel="settings" title="הגדרות (Ctrl+,)" data-icon="settings"><b class="badge dot" hidden></b></button>
+    </div>
     <div id="progress"></div>
-  </nav>
+  </header>
 
-  <aside id="sidebar"></aside>
+  <div id="tabs" role="tablist" hidden></div>
 
   <main id="content">
     <section id="offline" hidden>
@@ -51,6 +59,7 @@
     <div id="loading"><div class="spinner"></div></div>
   </main>
 
+  <div id="scrim" hidden></div>
   <section id="panel" hidden>
     <header>
       <h2 id="panel-title"></h2>

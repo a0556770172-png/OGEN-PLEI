@@ -1,5 +1,5 @@
 // רץ בדפי האתר לפני הקוד שלהם. לא חושף לאתר שום יכולת של המחשב.
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer, webFrame } = require("electron");
 
 const isSite = location.protocol === "https:" && /^(www\.)?ogenplay\.com$/.test(location.hostname);
 
@@ -49,6 +49,65 @@ if (isSite) {
   });
   window.addEventListener("load", () => sendTheme(true));
   ipcRenderer.on("site:refresh-theme", () => document.readyState !== "loading" && sendTheme(true));
+
+  // לתוכנה יש תפריט משלה, ולכן הכותרת והתחתית של האתר מוסתרות (הכפתורים שבהן נשארים זמינים לה)
+  window.addEventListener("DOMContentLoaded", () => {
+    webFrame.insertCSS("body > header, body > footer { display: none !important; }");
+  });
+
+  // מצב החשבון והמראה, כפי שהם מוצגים בכותרת המוסתרת
+  const find = (selector) => document.querySelector(`body > header ${selector}`);
+  const logoutButton = () => find("svg.lucide-log-out")?.closest("button");
+  let lastAccount = "";
+  const sendAccount = (force) => {
+    const header = document.querySelector("body > header");
+    // עד שהאתר סיים לבדוק את ההתחברות אין בכותרת לא "כניסה" ולא "פרופיל"
+    const profile = find('a[href="/profile"]');
+    if (!header || (!profile && !find('a[href^="/login"]'))) return;
+    const root = document.documentElement;
+    const account = {
+      known: true,
+      loggedIn: !!profile,
+      name: profile?.querySelector("span span.font-bold")?.textContent?.trim() || "",
+      admin: !!find('a[href="/dashboard/admin"]'),
+      moderator: !!find('a[href="/dashboard/moderator"]'),
+      light: root.classList.contains("light"),
+      accent: root.getAttribute("data-accent") || "purple",
+      english: root.lang === "en"
+    };
+    const key = JSON.stringify(account);
+    if (force || key !== lastAccount) {
+      lastAccount = key;
+      ipcRenderer.send("site:account", account);
+    }
+  };
+  let accountTimer = null;
+  window.addEventListener("DOMContentLoaded", () => {
+    const later = () => {
+      if (accountTimer) return;
+      accountTimer = setTimeout(() => {
+        accountTimer = null;
+        sendAccount();
+      }, 400);
+    };
+    new MutationObserver(later).observe(document.body, { childList: true, subtree: true });
+    new MutationObserver(later).observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-accent", "lang"] });
+    later();
+  });
+  ipcRenderer.on("site:refresh-theme", () => sendAccount(true));
+  ipcRenderer.on("site:action", (_e, type, value) => {
+    if (type === "logout") logoutButton()?.click();
+    else if (type === "theme") find('button[aria-label^="מעבר למצב"]')?.click();
+    else if (type === "language") find("button[data-no-translate]")?.click();
+    else if (type === "accent" && /^[a-z]+$/.test(value)) {
+      const root = document.documentElement;
+      if (value === "purple") root.removeAttribute("data-accent");
+      else root.setAttribute("data-accent", value);
+      try {
+        localStorage.setItem("ogen-accent", value);
+      } catch {}
+    }
+  });
 
   // כפתורי "אחורה/קדימה" בעכבר
   window.addEventListener("mouseup", (e) => {

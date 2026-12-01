@@ -11,15 +11,16 @@ const button = (className, content, onclick, title) =>
 const SECTIONS = [
   { path: "/", label: "חנות", icon: "store", match: (p) => p === "/" || p.startsWith("/apps") },
   { path: "/forum", label: "פורום", icon: "forum" },
-  { path: "/community", label: "קהילה", icon: "users" },
+  { path: "/community", label: "בקשות קהילה", icon: "users" },
+  { path: "/users", label: "משתמשים", icon: "people" },
   { path: "/messages", label: "הודעות", icon: "mail", badge: "messages" },
   { path: "/notifications", label: "התראות", icon: "bell", badge: "notifications" },
-  { path: "/whats-new", label: "מה חדש", icon: "news" },
+  { divider: true },
+  { path: "/dashboard/developer", label: "העלאה", icon: "upload" },
   { path: "/assistant", label: "עוזר חכם", icon: "bot" },
-  { spacer: true },
-  { path: "/dashboard", label: "העלאה", icon: "upload" },
-  { path: "/support", label: "תמיכה", icon: "help" },
-  { path: "/profile", label: "פרופיל", icon: "user" }
+  { path: "/whats-new", label: "מה חדש", icon: "news" },
+  { path: "/about", label: "הסברים", icon: "info" },
+  { path: "/support", label: "תמיכה", icon: "help" }
 ];
 
 let tabs = { tabs: [], activeId: null };
@@ -27,6 +28,7 @@ let downloads = [];
 let watch = { loggedIn: false, notifications: 0, messages: 0, updates: [] };
 let update = { state: "idle" };
 let settings = {};
+let account = { known: false, loggedIn: false };
 let panel = null;
 let paletteOpen = false;
 let wasLoading = false;
@@ -39,19 +41,44 @@ for (const node of document.querySelectorAll("[data-icon]")) node.prepend(icon(n
 
 function layout() {
   const content = $("#content").getBoundingClientRect();
-  // כשהחלונית פתוחה הדף מצטמצם ומפנה לה מקום
-  const shift = panel ? $("#panel").offsetWidth : 0;
-  ogen.layout(
-    { x: content.x + shift, y: content.y, width: content.width - shift, height: content.height },
-    paletteOpen
-  );
-  $("#offline").style.left = `${shift}px`;
+  // בזמן שמגירה או חיפוש פתוחים הדף מוסתר, ותמונה שלו מוצגת ברקע - כך הוא לא מתכווץ
+  ogen.layout({ x: content.x, y: content.y, width: content.width, height: content.height }, covered);
 }
+
+let covered = false;
+let coverRequest = 0;
+
+/** מסתיר או מחזיר את דף האתר לפי מה שפתוח מעליו. */
+async function updateCover() {
+  const wanted = paletteOpen || !!panel;
+  const request = ++coverRequest;
+  if (wanted && !covered) {
+    // מצלמים לפני ההסתרה
+    const shot = await ogen.snapshot();
+    if (request !== coverRequest) return;
+    if (shot) $("#content").style.backgroundImage = `url(${shot})`;
+  }
+  covered = wanted;
+  layout();
+  if (!wanted) $("#content").style.backgroundImage = "";
+}
+
+function windowControlsSide() {
+  const area = navigator.windowControlsOverlay?.getTitlebarAreaRect();
+  document.documentElement.classList.toggle("controls-right", !!area && area.width > 0 && area.x === 0);
+}
+navigator.windowControlsOverlay?.addEventListener("geometrychange", windowControlsSide);
 addEventListener("resize", layout);
 
 /* ---------- לשוניות וסרגל ---------- */
 
 function renderTabs() {
+  const many = tabs.tabs.length > 1;
+  if (many !== !$("#tabs").hidden) {
+    $("#tabs").hidden = !many;
+    document.documentElement.classList.toggle("tabbed", many);
+    layout();
+  }
   $("#tabs").replaceChildren(
     ...tabs.tabs.map((t) => {
       const close = el("span", { className: "x", title: "סגירה (Ctrl+W)" }, icon("close"));
@@ -109,18 +136,34 @@ function renderSidebar() {
   try {
     path = new URL(activeTab()?.url).pathname;
   } catch {}
-  $("#sidebar").replaceChildren(
-    ...SECTIONS.map((s) => {
-      if (s.spacer) return el("div", { className: "spacer" });
-      const on = s.match ? s.match(path) : path === s.path || path.startsWith(`${s.path}/`);
-      const node = button(on ? "on" : "", icon(s.icon), () => ogen.command("open", s.path), s.label);
-      node.append(el("span", { textContent: s.label }));
-      node.onauxclick = (e) => e.button === 1 && ogen.command("new-tab");
-      const count = s.badge ? watch[s.badge] : 0;
-      if (count) node.append(el("b", { className: "badge", textContent: count > 99 ? "99+" : count }));
-      return node;
-    })
+  const within = (base) => path === base || path.startsWith(`${base}/`);
+  const item = (s, className = "") => {
+    const on = s.match ? s.match(path) : within(s.path);
+    const node = button(`${className}${on ? " on" : ""}`, s.image || icon(s.icon), () => go(s.path), s.label);
+    node.append(el("span", { textContent: s.label }));
+    node.onauxclick = (e) => e.button === 1 && ogen.command("new-tab");
+    const count = s.badge ? watch[s.badge] : 0;
+    if (count) node.append(el("b", { className: "badge", textContent: count > 99 ? "99+" : count }));
+    return node;
+  };
+  $("#nav").replaceChildren(...SECTIONS.map((s) => (s.divider ? el("div", { className: "divider" }) : item(s))));
+
+  const loggedIn = account.known ? account.loggedIn : watch.loggedIn;
+  const name = account.name || "הפרופיל שלי";
+  $("#account").replaceChildren(
+    ...[
+      account.admin ? item({ path: "/dashboard/admin", label: "ניהול", icon: "shield" }) : null,
+      account.moderator ? item({ path: "/dashboard/moderator", label: "פיקוח", icon: "shield" }) : null,
+      loggedIn
+        ? item({ path: "/profile", label: name, image: el("i", { textContent: name.trim().charAt(0).toUpperCase() }) }, "me")
+        : item({ path: "/login", label: "כניסה והרשמה", icon: "user" }, "me")
+    ].filter(Boolean)
   );
+}
+
+function go(path) {
+  togglePanel(null);
+  ogen.command("open", path);
 }
 
 // ניסיון חוזר אוטומטי כשאין חיבור
@@ -146,13 +189,17 @@ $("#panel-close").onclick = () => togglePanel(null);
 /* ---------- חלוניות ---------- */
 
 function togglePanel(name, force = false) {
-  panel = !force && panel === name ? null : name;
+  const next = !force && panel === name ? null : name;
+  if (next === panel) return renderPanel();
+  panel = next;
   $("#panel").hidden = !panel;
-  for (const b of document.querySelectorAll("#toolbar [data-panel]")) b.classList.toggle("on", b.dataset.panel === panel);
+  $("#scrim").hidden = !panel;
+  for (const b of document.querySelectorAll("#top [data-panel]")) b.classList.toggle("on", b.dataset.panel === panel);
   renderPanel();
-  layout();
+  updateCover();
   if (!panel) ogen.focusSite();
 }
+$("#scrim").onclick = () => togglePanel(null);
 
 function size(bytes) {
   if (!bytes) return "0 MB";
@@ -236,7 +283,7 @@ const PANELS = {
     title: "עדכונים זמינים",
     render() {
       if (!watch.loggedIn) {
-        return [empty("התחברו כדי לקבל עדכונים על תוכנות שהורדתם."), button("primary", "התחברות", () => ogen.command("open", "/login"))];
+        return [empty("התחברו כדי לקבל עדכונים על תוכנות שהורדתם."), button("primary", "התחברות", () => go("/login"))];
       }
       if (!watch.updates.length) return [empty("הכול מעודכן. כשתצא גרסה חדשה למשהו שהורדתם - נודיע לכם.")];
       return watch.updates.map((u) =>
@@ -254,7 +301,7 @@ const PANELS = {
               el("div", { className: "sub", textContent: `${ltr(u.downloadedVersion)} ← ${ltr(u.currentVersion)}` })
             )
           ),
-          el("div", { className: "actions" }, button("primary", "לדף ההורדה", () => ogen.command("open", `/apps/${u.appId}`)))
+          el("div", { className: "actions" }, button("primary", "לדף ההורדה", () => go(`/apps/${u.appId}`)))
         )
       );
     }
@@ -281,7 +328,33 @@ const PANELS = {
         await ogen.clearCache();
         toast("המטמון נוקה");
       });
+      const heading = (text) => el("h3", { textContent: text });
+      const site = (type, value) => ogen.siteAction(type, value);
+      const swatches = ["purple", "blue", "teal", "emerald", "rose", "amber"].map((color) =>
+        button(`swatch ${color}${(account.accent || "purple") === color ? " on" : ""}`, "", () => site("accent", color), "צבע")
+      );
+      const appearance = el(
+        "div",
+        { className: "card" },
+        el("div", { className: "swatches" }, el("span", { textContent: "צבע" }), ...swatches),
+        el(
+          "div",
+          { className: "row" },
+          button("secondary", account.light ? "מצב כהה" : "מצב בהיר", () => site("theme")),
+          button("secondary", account.english ? "עברית" : "English", () => site("language"))
+        )
+      );
+      const links = el(
+        "div",
+        { className: "links" },
+        ...[["/site-rules", "חוקי האתר"], ["/terms", "תנאי שימוש"], ["/privacy", "פרטיות"], ["/advertise", "פרסום באתר"]].map(([path, label]) =>
+          button("", label, () => go(path))
+        )
+      );
       return [
+        heading("מראה"),
+        appearance,
+        heading("התוכנה"),
         el(
           "div",
           { className: "card" },
@@ -299,6 +372,7 @@ const PANELS = {
           toggle("startWithWindows", "הפעלה עם ווינדוס", "נפתח בשקט ליד השעון"),
           toggle("askWhereToSave", "לשאול איפה לשמור", "בכל הורדה")
         ),
+        heading("הורדות ותצוגה"),
         el(
           "div",
           { className: "card" },
@@ -319,11 +393,13 @@ const PANELS = {
           ),
           clear
         ),
+        account.loggedIn ? button("secondary", "יציאה מהחשבון", () => (togglePanel(null), site("logout"))) : null,
+        links,
         el("div", {
-          className: "empty",
+          className: "hint",
           textContent: "קיצורים: Ctrl+K חיפוש · Ctrl+T לשונית · Ctrl+F חיפוש בדף · Ctrl+J הורדות · F11 מסך מלא"
         })
-      ];
+      ].filter(Boolean);
     }
   }
 };
@@ -343,7 +419,7 @@ let selected = 0;
 
 function commands(query) {
   const all = [
-    ...SECTIONS.filter((s) => !s.spacer).map((s) => ({ label: `מעבר אל ${s.label}`, icon: s.icon, run: () => ogen.command("open", s.path) })),
+    ...SECTIONS.filter((s) => s.path).map((s) => ({ label: `מעבר אל ${s.label}`, icon: s.icon, run: () => go(s.path) })),
     { label: "ההורדות שלי", icon: "download", run: () => togglePanel("downloads", true) },
     { label: "עדכונים זמינים", icon: "sparkle", run: () => togglePanel("updates", true) },
     { label: "הגדרות", icon: "settings", run: () => togglePanel("settings", true) },
@@ -380,34 +456,25 @@ function renderPalette() {
   $("#palette-list .on")?.scrollIntoView({ block: "nearest" });
 }
 
-async function openPalette() {
+function openPalette() {
   if (paletteOpen) return closePalette();
   paletteOpen = true;
-  // דף האתר מוצג מעל מסך התוכנה, ולכן מצלמים אותו כרקע ומסתירים אותו
-  const shot = await ogen.snapshot();
-  if (!paletteOpen) return;
-  const content = $("#content");
-  if (shot) {
-    content.style.backgroundImage = `url(${shot})`;
-    content.style.backgroundSize = `calc(100% - ${panel ? $("#panel").offsetWidth : 0}px) 100%`;
-    content.style.backgroundPosition = "right top";
-    content.style.backgroundRepeat = "no-repeat";
-  }
-  $("#palette").hidden = false;
   $("#palette-input").value = "";
   selected = 0;
   renderPalette();
-  layout();
-  $("#palette-input").focus();
+  updateCover().then(() => {
+    if (!paletteOpen) return;
+    $("#palette").hidden = false;
+    $("#palette-input").focus();
+  });
 }
 
 function closePalette(focusSite = true) {
   if (!paletteOpen) return;
   paletteOpen = false;
   $("#palette").hidden = true;
-  layout();
-  $("#content").style.backgroundImage = "";
-  if (focusSite) ogen.focusSite();
+  updateCover();
+  if (focusSite && !panel) ogen.focusSite();
 }
 
 function runCommand(index) {
@@ -502,8 +569,8 @@ ogen.on("downloads", ({ list, started }) => {
   badge('[data-panel="downloads"]', list.filter((d) => d.state === "progress" || d.state === "paused").length);
   if (started) {
     toast(`ההורדה התחילה: ${started}`);
-    if (panel !== "downloads") togglePanel("downloads", true);
-  } else if (panel === "downloads") renderPanel();
+  }
+  if (panel === "downloads") renderPanel();
 });
 ogen.on("watch", (next) => {
   watch = next;
@@ -535,6 +602,11 @@ ogen.on("theme", (theme) => {
     if (theme[key]) root.style.setProperty(`--${key}`, theme[key]);
   }
 });
+ogen.on("account", (next) => {
+  account = next;
+  renderSidebar();
+  if (panel === "settings") renderPanel();
+});
 ogen.on("find", ({ current, total }) => ($("#find-count").textContent = total ? `${current}/${total}` : "אין"));
 ogen.on("command", (c) => {
   if (c.type === "palette") openPalette();
@@ -546,12 +618,17 @@ ogen.on("command", (c) => {
     togglePanel(c.name);
   } else if (c.type === "escape") {
     if (paletteOpen) closePalette();
+    else if (panel) togglePanel(null);
     else if (!$("#find").hidden) closeFind();
-  } else if (c.type === "close-overlays") closePalette(false);
+  } else if (c.type === "close-overlays") {
+    closePalette(false);
+    togglePanel(null);
+  }
   else if (c.type === "toast") toast(c.text);
   else if (c.type === "zoom") toast(`גודל תצוגה ${Math.round(c.zoom * 100)}%`);
 });
 
+windowControlsSide();
 renderSidebar();
 layout();
 ogen.ready();
