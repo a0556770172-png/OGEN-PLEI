@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
-const EVENTS = ["theme", "tabs", "downloads", "watch", "update", "settings", "command", "find", "account"];
+const EVENTS = ["theme", "tabs", "downloads", "watch", "update", "settings", "command", "find", "account", "android"];
 
 contextBridge.exposeInMainWorld("ogen", {
   on(name, callback) {
@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld("ogen", {
   download: (type, id) => ipcRenderer.send("shell:download", type, id),
   find: (text, options) => ipcRenderer.send("shell:find", text, options),
   setting: (key, value) => ipcRenderer.send("shell:setting", key, value),
+  android: (type) => ipcRenderer.send("shell:android", type),
   badge: (dataUrl, label) => ipcRenderer.send("shell:badge", dataUrl, label),
   snapshot: () => ipcRenderer.invoke("shell:snapshot"),
   chooseFolder: () => ipcRenderer.invoke("shell:choose-folder"),

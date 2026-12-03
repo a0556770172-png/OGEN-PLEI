@@ -27,6 +27,7 @@ let tabs = { tabs: [], activeId: null };
 let downloads = [];
 let watch = { loggedIn: false, notifications: 0, messages: 0, updates: [] };
 let update = { state: "idle" };
+let android = { busy: false, text: "", engine: {} };
 let settings = {};
 let account = { known: false, loggedIn: false };
 let panel = null;
@@ -232,7 +233,7 @@ function downloadCard(d) {
   const act = (type, iconName, title) => button("icon", icon(iconName), () => ogen.download(type, d.id), title);
   const text = (className, label, type) => button(className, label, () => ogen.download(type, d.id));
   const actions = [];
-  if (d.state === "done" && !d.missing) actions.push(text("primary", "פתיחה", "open"), act("folder", "folder", "הצגה בתיקייה"));
+  if (d.state === "done" && !d.missing) actions.push(text("primary", /\.apk$/i.test(d.name) ? "התקנה" : "פתיחה", "open"), act("folder", "folder", "הצגה בתיקייה"));
   if (d.state === "progress") actions.push(act("pause", "pause", "השהיה"));
   if (d.state === "paused") actions.push(act("resume", "play", "המשך"));
   if (d.state === "interrupted" || d.state === "failed" || d.state === "cancelled" || d.missing) {
@@ -306,6 +307,43 @@ const PANELS = {
       );
     }
   },
+  android: {
+    title: "אפליקציות אנדרואיד",
+    render() {
+      const engine = android.engine || {};
+      const send = (type) => () => ogen.android(type);
+      let state;
+      if (android.busy) state = android.text || "עובד...";
+      else if (!engine.supported) state = "דורש ווינדוס 11";
+      else if (engine.installed) state = engine.running ? "המנוע מותקן ופועל" : "המנוע מותקן ומוכן";
+      else if (engine.bundled) state = "המנוע ארוז בתוכנה וממתין להתקנה";
+      else state = "המנוע לא מותקן";
+      const nodes = [
+        el(
+          "div",
+          { className: "card" },
+          el("div", { className: "title", textContent: "מנוע אנדרואיד" }),
+          el("div", { className: "sub", textContent: state }),
+          engine.installed
+            ? null
+            : button("primary", "התקנת המנוע", send("engine"))
+        ),
+        el(
+          "div",
+          { className: "card" },
+          el("div", { className: "title", textContent: "התקנת אפליקציה" }),
+          el("div", { className: "sub", textContent: "אפליקציות שהורדתם מהחנות מותקנות בלחיצה על 'התקנה' בהורדות. אפשר גם לבחור קובץ APK מהמחשב." }),
+          button("primary", "בחירת קובץ APK", send("pick"))
+        )
+      ];
+      const auto = el("input", { type: "checkbox", checked: !!settings.autoInstallApk });
+      auto.onchange = () => ogen.setting("autoInstallApk", auto.checked);
+      nodes.splice(1, 0, el("div", { className: "card" }, el("label", { className: "setting" }, el("span", {}, "התקנה אוטומטית אחרי הורדה", el("small", { textContent: "אפליקציה שהורדתם מהחנות תותקן באנדרואיד מיד כשההורדה מסתיימת" })), auto)));
+      if (engine.installed) nodes.push(button("secondary", "הגדרות אנדרואיד", send("settings")));
+      nodes.push(el("div", { className: "hint", textContent: "האפליקציות המותקנות מופיעות גם בתפריט התחל של ווינדוס." }));
+      return nodes.filter(Boolean);
+    }
+  },
   settings: {
     title: "הגדרות",
     render() {
@@ -370,7 +408,8 @@ const PANELS = {
           toggle("notifications", "התראות בווינדוס", "הודעות, התראות מהאתר ועדכוני תוכנות"),
           toggle("closeToTray", "המשך לפעול ברקע", "סגירת החלון משאירה סמל ליד השעון"),
           toggle("startWithWindows", "הפעלה עם ווינדוס", "נפתח בשקט ליד השעון"),
-          toggle("askWhereToSave", "לשאול איפה לשמור", "בכל הורדה")
+          toggle("askWhereToSave", "לשאול איפה לשמור", "בכל הורדה"),
+          toggle("autoInstallApk", "התקנה אוטומטית של אפליקציות", "אפליקציית אנדרואיד מהחנות מותקנת מיד אחרי ההורדה")
         ),
         heading("הורדות ותצוגה"),
         el(
@@ -590,10 +629,15 @@ ogen.on("update", (next) => {
   if (!wasReady && update.state === "ready") toast(`גרסה ${update.next} מוכנה`);
   if (panel === "settings") renderPanel();
 });
+ogen.on("android", (next) => {
+  android = next;
+  badge('[data-panel="android"]', next.busy ? 1 : 0);
+  if (panel === "android") renderPanel();
+});
 $("#update-chip").onclick = () => ogen.command("install-update");
 ogen.on("settings", (next) => {
   settings = next;
-  if (panel === "settings") renderPanel();
+  if (panel === "settings" || panel === "android") renderPanel();
 });
 ogen.on("theme", (theme) => {
   const root = document.documentElement;

@@ -10,6 +10,7 @@ const { createDownloads } = require("./downloads");
 const { createWatcher } = require("./watcher");
 const { createUpdater } = require("./updater");
 const { createReporter } = require("./report");
+const { createAndroid, isApkPath } = require("./android");
 const { shortcut } = require("./menu");
 
 const ICON = path.join(__dirname, "..", "..", "assets", "icon.png");
@@ -26,12 +27,15 @@ app.userAgentFallback = identity.makeUserAgent(app.userAgentFallback, app.getVer
 Menu.setApplicationMenu(null);
 
 const deepLinkFrom = (argv) => argv.find((a) => a.startsWith(`${urls.PROTOCOL}://`));
+// קובץ APK שנפתח בלחיצה כפולה מווינדוס (השיוך נרשם בהתקנה)
+const apkFrom = (argv) => argv.slice(1).find((a) => isApkPath(a) && fs.existsSync(a));
 
 let window = null;
 let tray = null;
-let tabs, downloads, watcher, updater, settings, state;
+let tabs, downloads, watcher, updater, settings, state, android;
 let quitting = false;
 let pendingLink = deepLinkFrom(process.argv);
+let pendingApk = apkFrom(process.argv);
 let theme = { light: false, bg: "#0a0b10", surface: "#12141c" };
 let account = null;
 
@@ -40,6 +44,8 @@ else {
   app.on("second-instance", (_e, argv) => {
     showWindow();
     handleDeepLink(deepLinkFrom(argv));
+    const apk = apkFrom(argv);
+    if (apk && android) android.installApk(apk);
   });
   app.whenReady().then(start).catch((e) => {
     dialog.showErrorBox("עוגן פליי לא הצליח להיפתח", String(e?.message || e));
@@ -179,6 +185,7 @@ function trayMenu() {
     { label: info.messages ? `הודעות (${info.messages})` : "הודעות", click: () => openPath("/messages") },
     { label: info.notifications ? `התראות (${info.notifications})` : "התראות", click: () => openPath("/notifications") },
     { label: "ההורדות שלי", click: () => (showWindow(), send("app:command", { type: "panel", name: "downloads" })) },
+    { label: "אפליקציות אנדרואיד", click: () => (showWindow(), send("app:command", { type: "panel", name: "android" })) },
     { type: "separator" },
     { label: "בדוק אם יש עדכון", click: () => updater.check() }
   ];
@@ -299,6 +306,8 @@ function setUpIpc() {
     send("app:downloads", { list: downloads.snapshot() });
     send("app:watch", watcher.get());
     send("app:update", updater.get());
+    send("app:android", android.get());
+    android.refresh().catch(() => {});
     if (account) send("app:account", account);
     sendSettings();
   });
@@ -316,11 +325,17 @@ function setUpIpc() {
     wc.findInPage(String(text), { forward: options?.forward !== false, findNext: !!options?.first });
   });
   on("shell:setting", fromShell, (_e, key, value) => {
-    const types = { notifications: "boolean", closeToTray: "boolean", startWithWindows: "boolean", askWhereToSave: "boolean" };
+    const types = { notifications: "boolean", closeToTray: "boolean", startWithWindows: "boolean", askWhereToSave: "boolean", autoInstallApk: "boolean" };
     if (typeof value !== types[key]) return;
     settings.set({ [key]: value });
     if (key === "startWithWindows") applyLoginItem();
     sendSettings();
+  });
+  on("shell:android", fromShell, (_e, type) => {
+    if (type === "pick") android.pickAndInstall();
+    else if (type === "engine") android.installEngine();
+    else if (type === "settings") android.openSettings();
+    else if (type === "refresh") android.refresh();
   });
   on("shell:badge", fromShell, (_e, dataUrl, label) => {
     const image = typeof dataUrl === "string" && dataUrl.startsWith("data:image/png") ? nativeImage.createFromDataURL(dataUrl) : null;
@@ -382,6 +397,7 @@ async function start() {
     closeToTray: true,
     startWithWindows: false,
     askWhereToSave: false,
+    autoInstallApk: false,
     downloadDir: "",
     zoom: 1
   });
@@ -394,7 +410,9 @@ async function start() {
   await setIdentity(ses);
   setInterval(() => setIdentity(ses).catch(() => {}), 12 * 60 * 60_000);
 
+  android = createAndroid({ getWindow: () => window, onChange: (status) => send("app:android", status) });
   downloads = createDownloads({
+    installApk: (file) => android.installApk(file),
     session: ses,
     store: downloadStore,
     settings,
@@ -443,6 +461,12 @@ async function start() {
 
   tabs.create((pendingLink && urls.fromDeepLink(pendingLink)) || urls.BASE + "/");
   pendingLink = null;
+  if (pendingApk) {
+    const apk = pendingApk;
+    pendingApk = null;
+    showWindow();
+    android.installApk(apk);
+  }
 
   // אחרי התחברות/התנתקות מעדכנים מיד את המונים
   let authTimer = null;

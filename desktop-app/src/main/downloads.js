@@ -7,7 +7,7 @@ const urls = require("./urls");
 
 const MAX_HISTORY = 200;
 
-function createDownloads({ session, store, settings, getWindow, onChange }) {
+function createDownloads({ session, store, settings, getWindow, onChange, installApk }) {
   const live = new Map(); // id -> DownloadItem
   let lastAppId = null; // האפליקציה שהאתר ביקש עבורה קישור הורדה לאחרונה
   const retryQueue = new Map(); // url -> id של רשומה שמנסים שוב
@@ -137,7 +137,10 @@ function createDownloads({ session, store, settings, getWindow, onChange }) {
         speed: 0,
         finishedAt: Date.now()
       });
-      if (state !== "cancelled" && Notification.isSupported() && settings.get().notifications) {
+      // התקנה אוטומטית של אפליקציית אנדרואיד שהורדה מהחנות (הגדרה בתוכנה)
+      const autoInstall = state === "completed" && settings.get().autoInstallApk && record.appId && /\.apk$/i.test(finalPath);
+      if (autoInstall) installApk(finalPath);
+      if (!autoInstall && state !== "cancelled" && Notification.isSupported() && settings.get().notifications) {
         const done = state === "completed";
         const note = new Notification({
           title: done ? "ההורדה הושלמה" : "ההורדה נכשלה",
@@ -167,11 +170,12 @@ function createDownloads({ session, store, settings, getWindow, onChange }) {
     if (!d || d.state !== "done") return;
     if (!fs.existsSync(d.path)) return publish();
     const win = getWindow();
-    if (/\.(apk|xapk|apks|apkm)$/i.test(d.path)) {
+    if (/\.apk$/i.test(d.path)) return installApk(d.path);
+    if (/\.(xapk|apks|apkm)$/i.test(d.path)) {
       await dialog.showMessageBox(win, {
         type: "info",
-        message: "זו אפליקציה לאנדרואיד",
-        detail: "היא לא נפתחת בווינדוס. העבירו את הקובץ לטלפון והתקינו אותו שם.",
+        message: "אפליקציה בפורמט מפוצל",
+        detail: "התוכנה מתקינה כרגע רק קובצי APK רגילים. חפשו בחנות גרסה כקובץ APK מלא.",
         buttons: ["הצג בתיקייה"]
       });
       return showInFolder(id);

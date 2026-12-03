@@ -124,3 +124,19 @@ test("מיקום הדף בממשק מימין לשמאל", () => {
   assert.equal(urls.viewBounds({ ...rect, x: 360, width: 848 }, 1280, "he").x, 72);
   assert.equal(urls.viewBounds(rect, 1280, "en-US").x, 0);
 });
+
+test("android: parseBadging, explainInstallError, looksLikeApk", () => {
+  const { parseBadging, explainInstallError, looksLikeApk, supportsEngine } = require("../src/main/android");
+  const p = parseBadging("package: name='com.x.y' versionCode='1'\napplication-label:'האפליקציה'\n");
+  assert.deepEqual(p, { packageName: "com.x.y", label: "האפליקציה" });
+  assert.equal(explainInstallError("Failure [INSTALL_FAILED_VERSION_DOWNGRADE]").detail, "INSTALL_FAILED_VERSION_DOWNGRADE");
+  assert.match(explainInstallError("Failure [INSTALL_FAILED_NO_MATCHING_ABIS]").reason, /מעבד/);
+  const file = path.join(require("os").tmpdir(), `t-${process.pid}.apk`);
+  fs.writeFileSync(file, "PKxx");
+  assert.equal(looksLikeApk(file), true);
+  fs.writeFileSync(file, "<html>");
+  assert.equal(looksLikeApk(file), false);
+  fs.rmSync(file);
+  assert.equal(supportsEngine("10.0.26200"), true);
+  assert.equal(supportsEngine("10.0.19045"), false);
+});

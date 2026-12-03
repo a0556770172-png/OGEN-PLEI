@@ -10,7 +10,9 @@
     "prepare-identity": "node scripts/prepare.js",
     "start": "node scripts/prepare.js && electron .",
     "test": "node --test test/core.test.js",
-    "dist": "node scripts/prepare.js && electron-builder --win --publish never"
+    "dist": "node scripts/prepare.js && electron-builder --win --publish never",
+    "pack-engine": "node scripts/pack-engine.js",
+    "dist:full": "node scripts/pack-engine.js --check && node scripts/prepare.js && electron-builder --win --publish never -c.nsis.artifactName=OgenPlay-Full-Setup-${version}.${ext}"
   },
   "build": {
     "appId": "com.ogenplay.desktop",
@@ -58,6 +60,24 @@
         "provider": "generic",
         "url": "https://github.com/a0556770172-png/OGEN-PLEI/releases/download/desktop-latest",
         "useMultipleRangeRequest": false
+      }
+    ],
+    "extraResources": [
+      {
+        "from": "tools",
+        "to": "tools"
+      },
+      {
+        "from": "engine",
+        "to": "engine"
+      }
+    ],
+    "fileAssociations": [
+      {
+        "ext": "apk",
+        "name": "אפליקציית אנדרואיד",
+        "description": "אפליקציית אנדרואיד",
+        "role": "Viewer"
       }
     ]
   },
