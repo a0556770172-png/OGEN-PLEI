@@ -16,6 +16,7 @@ import VideoAnnounce from "@/components/VideoAnnounce";
 import NewNotificationsPeek from "@/components/NewNotificationsPeek";
 import SiteTranslator from "@/components/SiteTranslator";
 import StaffRecruitBadge from "@/components/StaffRecruitBadge";
+import PromoFloatingBadge from "@/components/PromoFloatingBadge";
 import NavigationProgress from "@/components/NavigationProgress";
 
 const heebo = Heebo({ subsets: ["hebrew", "latin"], weight: ["300","400","500","700","900"], variable: "--font-heebo" });
@@ -136,7 +137,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ModeratorAgreementGate />
         <Navbar />
         <BotWidget />
-        <StaffRecruitBadge />
+        {/* באנרים צפים בפינה הימנית-תחתונה - בעמודה אחת כדי שלא יעלו זה על זה */}
+        <div className="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-2">
+          <PromoFloatingBadge />
+          <StaffRecruitBadge />
+        </div>
         <main className="relative z-10 mx-auto max-w-7xl px-4 pb-24 pt-6 sm:px-6 lg:px-8">{children}</main>
         <footer className="relative z-10 border-t border-border/60 py-8 text-center text-sm text-gray-500">
           <nav className="mb-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
