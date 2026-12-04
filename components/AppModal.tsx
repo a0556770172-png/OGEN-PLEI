@@ -8,7 +8,9 @@ import { Package, User, Calendar, HardDrive, Smartphone, Wifi, WifiOff, HelpCirc
 import type { AppRow, Category } from "@/types/database";
 import { formatFileSize } from "@/lib/format";
 import StatusBadge from "./StatusBadge";
+import { isApk } from "@/lib/appKind";
 import DownloadButton from "./DownloadButton";
+import LaunchAppButton from "./LaunchAppButton";
 import ReportsMenu from "./ReportsMenu";
 import AppLikeButton from "./AppLikeButton";
 import AppReviews from "./AppReviews";
@@ -225,6 +227,7 @@ export default function AppModal({
                   </>
                 }
               />
+              {isApk(app) && app.status === "approved" && !isPaused && <LaunchAppButton appId={app.id} />}
             </div>
             <div className="mt-2 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
               <ScreenshotsButton keys={screenshotKeys} videoKey={videoKey} appName={app.name} />

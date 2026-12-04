@@ -12,6 +12,8 @@ import { getCategoriesServer } from "@/lib/categories";
 import { formatFileSize } from "@/lib/format";
 import StatusBadge from "@/components/StatusBadge";
 import DownloadButton from "@/components/DownloadButton";
+import LaunchAppButton from "@/components/LaunchAppButton";
+import { isApk } from "@/lib/appKind";
 import ReportsMenu from "@/components/ReportsMenu";
 import AppLikeButton from "@/components/AppLikeButton";
 import AppReviews from "@/components/AppReviews";
@@ -179,6 +181,7 @@ export default async function AppDetailPage({ params }: { params: { slug: string
                   </>
                 }
               />
+              {isApk(app) && app.status === "approved" && !isPaused && <LaunchAppButton appId={app.id} />}
             </div>
             <div className="mt-3 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
               <ScreenshotsButton keys={app.screenshot_keys} videoKey={app.video_key} appName={app.name} />
