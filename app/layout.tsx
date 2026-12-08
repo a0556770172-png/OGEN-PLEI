@@ -29,7 +29,7 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://ogen-plei-qype.ver
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "עוגן פליי — מאגר ו חנות אפליקציות ותוכנות",
+    default: "עוגן פליי — מאגר וחנות אפליקציות ותוכנות",
     template: "%s | עוגן פליי"
   },
   description:

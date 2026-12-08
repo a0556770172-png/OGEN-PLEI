@@ -6,6 +6,8 @@ import { notFound, redirect, permanentRedirect } from "next/navigation";
 import { getAppByKey, getIconUrl } from "@/lib/apps-data";
 import { assignSlug } from "@/lib/appSlug";
 import { appPath } from "@/lib/appPath";
+import { isApk } from "@/lib/appKind";
+import { SITE_URL } from "@/lib/siteUrl";
 import AppUploadForm from "@/components/AppUploadForm";
 import ScreenshotsButton from "@/components/ScreenshotsButton";
 import { getCategoriesServer } from "@/lib/categories";
@@ -129,8 +131,38 @@ export default async function AppDetailPage({ params }: { params: { slug: string
   // כפתור רכישה רק למי שרואה את המסלול העסקי (כרגע: מנהל, או כולם אחרי שחרור).
   const showBuy = app.price_agorot != null && isBusinessTrackVisible(profile, await businessTrackReleased());
 
+  // נתוני תוכנה מובנים (JSON-LD) לאפליקציות מאושרות - כך גוגל מזהה את שם האפליקציה כתוכנה
+  // ויכול להציג אותה בתוצאות החיפוש לפי השם. רק לדפים שנכנסים לאינדקס (מאושרים).
+  const appJsonLd =
+    app.status === "approved"
+      ? {
+          "@context": "https://schema.org",
+          "@type": "SoftwareApplication",
+          name: app.name,
+          description: app.short_description || `הורדת ${app.name} בעוגן פליי.`,
+          url: `${SITE_URL}${appPath(app)}`,
+          applicationCategory: "Application",
+          ...(isApk(app) ? { operatingSystem: "Android" } : {}),
+          ...(app.min_android_version ? { softwareRequirements: app.min_android_version } : {}),
+          ...(iconUrl ? { image: iconUrl } : {}),
+          offers: {
+            "@type": "Offer",
+            price: app.price_agorot ? (app.price_agorot / 100).toFixed(2) : "0",
+            priceCurrency: "ILS",
+            availability: "https://schema.org/InStock"
+          },
+          publisher: { "@type": "Organization", name: "עוגן פליי", url: SITE_URL }
+        }
+      : null;
+
   return (
     <div className="mx-auto max-w-4xl">
+      {appJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(appJsonLd).replace(/</g, "\\u003c") }}
+        />
+      )}
       <div className="card overflow-hidden p-6 sm:p-8">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
           <div className="relative mx-auto flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-3xl bg-surface2 ring-1 ring-border sm:mx-0">
