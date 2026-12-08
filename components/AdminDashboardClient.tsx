@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ArrowLeftRight, ClipboardList, Users, Crown, MessageCircle, Gift, Tag, LayoutGrid, BellRing, Settings, ShieldAlert, ShieldCheck, Siren, History, Flag, HardDrive, MessageSquareWarning, ScrollText, Share2, Archive, Bot, Star, Lightbulb, KeyRound, BarChart3, Megaphone, Copy, HandHelping, Images, MessagesSquare, UserPlus, Smartphone } from "lucide-react";
+import { ArrowLeftRight, ClipboardList, Users, Crown, MessageCircle, Gift, Tag, LayoutGrid, BellRing, Settings, ShieldAlert, ShieldCheck, Siren, History, Flag, HardDrive, MessageSquareWarning, ScrollText, Share2, Archive, Bot, Star, Lightbulb, KeyRound, BarChart3, Megaphone, Copy, HandHelping, Images, MessagesSquare, UserPlus, Smartphone, Wallet } from "lucide-react";
+import RevenuePanel from "./RevenuePanel";
 import SecurityCenterPanel from "./SecurityCenterPanel";
 import ReviewQueue from "./ReviewQueue";
 import VersionProposalsQueue from "./VersionProposalsQueue";
@@ -39,7 +40,7 @@ import type { ForumPost } from "@/lib/forum";
 import type { AppRow, Profile, ProRequest, UserDeletionRequest, BanAppeal, ReferralEvent } from "@/types/database";
 import type { SiteReviewRow } from "@/lib/siteReviews";
 
-type TabKey = "notifications" | "review" | "duplicates" | "community" | "allApps" | "ownership" | "archive" | "users" | "pro" | "tickets" | "ticketsArchive" | "suggestions" | "categories" | "deletionRequests" | "council" | "auditLog" | "reports" | "sizeOverrides" | "banAppeals" | "referrals" | "siteReviews" | "forum" | "passwordResets" | "bot" | "siteRules" | "settings" | "stats" | "ads" | "images" | "chatMonitor" | "teamApps" | "security" | "installs";
+type TabKey = "notifications" | "revenue" | "review" | "duplicates" | "community" | "allApps" | "ownership" | "archive" | "users" | "pro" | "tickets" | "ticketsArchive" | "suggestions" | "categories" | "deletionRequests" | "council" | "auditLog" | "reports" | "sizeOverrides" | "banAppeals" | "referrals" | "siteReviews" | "forum" | "passwordResets" | "bot" | "siteRules" | "settings" | "stats" | "ads" | "images" | "chatMonitor" | "teamApps" | "security" | "installs";
 
 export default function AdminDashboardClient({
   apps,
@@ -104,6 +105,7 @@ export default function AdminDashboardClient({
   const tabs = [
     { key: "notifications", label: `התראות${notificationCount ? ` (${notificationCount})` : ""}`, icon: BellRing },
     { key: "stats", label: "סטטיסטיקה", icon: BarChart3 },
+    { key: "revenue", label: "הכנסות", icon: Wallet },
     { key: "installs", label: "התקנות", icon: Smartphone },
     { key: "security", label: "מרכז אבטחה", icon: ShieldCheck },
     { key: "ads", label: "פרסומות", icon: Megaphone },
@@ -167,6 +169,7 @@ export default function AdminDashboardClient({
 
       {tab === "notifications" && <NotificationsPanel items={notificationItems} onNavigate={(key) => setTab(key as TabKey)} />}
       {tab === "stats" && <StatsPanel />}
+      {tab === "revenue" && <RevenuePanel />}
       {tab === "installs" && <InstallsPanel />}
       {tab === "security" && <SecurityCenterPanel />}
       {tab === "ads" && <AdManagementPanel />}
