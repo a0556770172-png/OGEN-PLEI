@@ -36,7 +36,8 @@ export const PAYMENTS = {
 // תרומה ל-Ko-fi שמעניקה PRO MAX (קוד חד-פעמי בהודעה). ראו app/api/kofi/webhook.
 export const KOFI = {
   url: "https://ko-fi.com/aishivsheramlumad",
-  minAmountUsd: 3,
+  // מחיר PRO MAX בתרומה חד-פעמית (דולר).
+  minAmountUsd: 5,
   currency: "USD",
   // זמן תוקף קוד התרומה.
   codeValidDays: 7

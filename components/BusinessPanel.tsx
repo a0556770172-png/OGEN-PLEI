@@ -1,14 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Briefcase, Coins, Heart, Loader2 } from "lucide-react";
+import { Briefcase, Coins, Loader2 } from "lucide-react";
 
 type Earnings = { balanceAgorot: number; recent: { kind: string; amount_agorot: number; created_at: string }[] };
-type KofiCode = { code?: string; expiresAt?: string; kofiUrl?: string; amountUsd?: number; alreadyProMax?: boolean; error?: string };
 
 const KIND_LABEL: Record<string, string> = { sale: "מכירה", refund: "החזר", payout: "העברה למפתח" };
 
-// פאנל המסלול העסקי בפרופיל. מוצג רק כשהמסלול גלוי למשתמש (או למנהל).
+// פאנל החשבון העסקי בפרופיל. מוצג רק כשהמסלול העסקי גלוי למשתמש (או למנהל).
 export default function BusinessPanel({
   visible,
   isProMax,
@@ -22,16 +21,11 @@ export default function BusinessPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [earnings, setEarnings] = useState<Earnings | null>(null);
-  const [kofi, setKofi] = useState<KofiCode | null>(null);
 
   useEffect(() => {
-    if (!visible) return;
-    if (isBusiness) {
-      fetch("/api/business/earnings").then((r) => r.json()).then(setEarnings).catch(() => {});
-    } else if (!isProMax) {
-      fetch("/api/pro-max/kofi-code").then((r) => r.json()).then(setKofi).catch(() => {});
-    }
-  }, [visible, isBusiness, isProMax]);
+    if (!visible || !isBusiness) return;
+    fetch("/api/business/earnings").then((r) => r.json()).then(setEarnings).catch(() => {});
+  }, [visible, isBusiness]);
 
   if (!visible) return null;
 
@@ -43,6 +37,8 @@ export default function BusinessPanel({
     if (res.ok) router.refresh();
     else setError((await res.json().catch(() => ({}))).error || "שגיאה בפתיחת החשבון");
   }
+
+  if (!isBusiness && !isProMax) return null;
 
   return (
     <section className="flex flex-col gap-3">
@@ -81,26 +77,6 @@ export default function BusinessPanel({
             <button onClick={openBusiness} disabled={busy} className="btn-primary flex items-center gap-2 self-start">
               {busy && <Loader2 className="h-4 w-4 animate-spin" />} פתיחת חשבון עסקי
             </button>
-          </>
-        )}
-
-        {!isBusiness && !isProMax && (
-          <>
-            <p className="text-sm text-gray-400">
-              כדי לפתוח חשבון עסקי צריך PRO MAX. אפשר לקבל אותו מהורדות האפליקציות שלכם, או בתרומה חד-פעמית של {kofi?.amountUsd ?? 3}$ לאתר.
-            </p>
-            {kofi?.code && kofi.kofiUrl && (
-              <div className="flex flex-col gap-2 rounded-xl border border-white/10 p-4">
-                <p className="text-sm text-white">
-                  1. העתיקו את הקוד: <span className="font-mono font-bold text-gold">{kofi.code}</span>
-                </p>
-                <p className="text-sm text-white">2. בתרומה ב-Ko-fi, הדביקו את הקוד בשדה ההודעה.</p>
-                <a href={kofi.kofiUrl} target="_blank" rel="noopener noreferrer" className="btn-primary flex items-center gap-2 self-start">
-                  <Heart className="h-4 w-4" /> לתרומה ב-Ko-fi
-                </a>
-                <p className="text-xs text-gray-500">הקוד תקף 7 ימים וניתן לשימוש פעם אחת. אחרי התרומה PRO MAX יינתן אוטומטית.</p>
-              </div>
-            )}
           </>
         )}
 

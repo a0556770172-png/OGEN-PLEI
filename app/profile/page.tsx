@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getCurrentProfile } from "@/lib/profile";
 import BusinessPanel from "@/components/BusinessPanel";
+import ProMaxBuyBox from "@/components/ProMaxBuyBox";
 import { businessTrackReleased, isBusinessTrackVisible } from "@/lib/businessTrack";
 import { getAvatarUrl } from "@/lib/avatar";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -207,6 +208,7 @@ export default async function ProfilePage() {
 
       {/* ---- פרטים אישיים ---- */}
       <section className="flex flex-col gap-3">
+        {!profile.is_pro_max && <ProMaxBuyBox />}
         {isDeveloper && (
           <BusinessPanel visible={businessVisible} isProMax={!!profile.is_pro_max} isBusiness={!!profile.is_business} />
         )}

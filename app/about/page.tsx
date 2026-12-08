@@ -144,9 +144,9 @@ export default function AboutPage() {
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gold/20 text-gold"><Heart className="h-5 w-5" /></div>
           <p className="text-lg font-black text-white">דרך שלישית, המהירה מכולן - תמיכה בפרויקט</p>
           <p className="max-w-md text-sm text-gray-300">
-            מי שתורם/ת 3$ ומעלה לטובת החזקת האתר, מקבל/ת חשבון PRO ישירות - בלי קשר לכמות
+            מי שתורם/ת 5$ לטובת החזקת האתר, מקבל/ת מסלול PRO MAX ישירות - בלי קשר לכמות
             האפליקציות שהעליתם ובלי לחכות לצבירת מוניטין. זו הדרך הכי פשוטה לעזור לנו להמשיך
-            להחזיק את השרתים דלוקים, ולקבל בתמורה את כל היתרונות של PRO באופן מיידי.
+            להחזיק את השרתים דלוקים, ולקבל בתמורה את כל היתרונות של PRO MAX באופן מיידי.
           </p>
           <a
             href="https://ko-fi.com/aishivsheramlumad"

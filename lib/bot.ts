@@ -2,7 +2,7 @@ import { createAdminSupabase } from "./supabase/admin";
 import { getCategoriesServer } from "./categories";
 import { getSiteSettingsServer } from "./settings";
 import { DEFAULT_SITE_RULES_HTML } from "./siteRulesDefault";
-import { LIMITS, MAX_SUGGESTION_MB, REFERRAL, PRO_MAX } from "./constants";
+import { LIMITS, MAX_SUGGESTION_MB, REFERRAL, PRO_MAX, KOFI } from "./constants";
 import { SITE_URL } from "./siteUrl";
 import { toolDeclarations, executeTool, type ToolContext, type BotAppCard, type ProposedAction, type ClientAction } from "./botTools";
 import { getKeyCandidates, countUsableKeys, markKeyQuota, markKeyBroken, markKeyOk, type KeyCandidate } from "./botKeys";
@@ -170,8 +170,8 @@ export async function buildBotGrounding(): Promise<string> {
     `מכסות מפתח PRO: עד ${LIMITS.pro.maxApps} אפליקציות/תוכנות, עד ${LIMITS.pro.maxFileMb}MB לקובץ.`,
     `הצעת אפליקציה ציבורית: עד ${MAX_SUGGESTION_MB}MB לקובץ, לא נספרת במכסת המפתח.`,
     `מקורות מוניטין: +10 על אפליקציה פרטית שאושרה, +5 על הצעה ציבורית שאושרה (וגם על עדכון ציבורי שהעביר אליו את הבעלות), +2 על כל הורדה של אפליקציה שהעלית (עד 10 ליום), +${REFERRAL.referrerPoints} על הפניה מוצלחת, +20 על מילוי בקשת קהילה (העלאה שממלאת בקשה מלוח /community).`,
-    `שדרוג ל-PRO אוטומטי בהגעה ל-300 מוניטין (או בקשה ידנית מהצוות, או תרומה של 3$+).`,
-    `מסלול PRO MAX (מעל PRO): עד ${LIMITS.proMax.maxApps} אפליקציות, ${LIMITS.proMax.maxFileMb}MB לקובץ, העלאה פרטית אחת של עד ${PRO_MAX.bigUploadMb}MB בכל ${PRO_MAX.bigUploadEveryDays} יום, ${LIMITS.proMax.maxScreenshots} צילומי מסך, קדימות בבדיקה, סימון יהלום סגול. אוטומטי ב-${PRO_MAX.downloads} הורדות מאפליקציות פרטיות (רק של משתמשים אחרים, עד ${PRO_MAX.perUserCap} לכל משתמש בכל אפליקציה; בשיתופית מתחלק בין השותפים). אי אפשר להשיג אותו במוניטין או בתרומה.`,
+    `שדרוג ל-PRO אוטומטי בהגעה ל-300 מוניטין (או בקשה ידנית מהצוות).`,
+    `מסלול PRO MAX (מעל PRO): עד ${LIMITS.proMax.maxApps} אפליקציות, ${LIMITS.proMax.maxFileMb}MB לקובץ, העלאה פרטית אחת של עד ${PRO_MAX.bigUploadMb}MB בכל ${PRO_MAX.bigUploadEveryDays} יום, ${LIMITS.proMax.maxScreenshots} צילומי מסך, קדימות בבדיקה, סימון יהלום סגול. אוטומטי ב-${PRO_MAX.downloads} הורדות מאפליקציות פרטיות (רק של משתמשים אחרים, עד ${PRO_MAX.perUserCap} לכל משתמש בכל אפליקציה; בשיתופית מתחלק בין השותפים). אפשר להשיג אותו גם בתרומה חד-פעמית של ${KOFI.minAmountUsd}$ דרך Ko-fi (עמוד ${SITE_URL}/pro-max). לא מקבלים אותו במוניטין.`,
     `מערכת הפניות: לכל משתמש קישור אישי מלא (${SITE_URL}/?ref=שם-המשתמש). כשנותנים קישור למשתמש - תמיד את הכתובת המלאה מהכלי get_referral_link / draft_referral_message, לא נתיב יחסי. המפנה מקבל ${REFERRAL.referrerPoints} מוניטין + קרדיט העלאה של ${REFERRAL.sizeOverrideMb}MB, והמצטרף ${REFERRAL.joinerPoints} מוניטין. עד ${REFERRAL.dailyRewardCap} הפניות מתוגמלות ביום.`,
     `כתיבת תגובות נפתחת אחרי 5 אפליקציות שאושרו, או בהגעה ל-25 מוניטין (מכל מקור); לייקים אחרי 15; צ'אט בין משתמשים אחרי 10. PRO וצוות - פתוח תמיד. תגובה על אפליקציה מתריעה למפתח שהעלה אותה.`,
     `שני מסלולי העלאה: "פרטי" (מפתחים, תוכן עצמי, ניתן לעריכה, /profile) מול "הוספה למאגר הציבורי / הצעה ציבורית" (כל משתמש, אפליקציה מוכרת קיימת, /suggest-app).`,
