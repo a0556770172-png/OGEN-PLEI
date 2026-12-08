@@ -144,7 +144,8 @@ export default async function AppDetailPage({ params }: { params: { slug: string
           applicationCategory: "Application",
           ...(isApk(app) ? { operatingSystem: "Android" } : {}),
           ...(app.min_android_version ? { softwareRequirements: app.min_android_version } : {}),
-          ...(iconUrl ? { image: iconUrl } : {}),
+          // גוגל דורש כתובת תמונה מלאה (עם דומיין), ו-iconUrl הוא נתיב יחסי.
+          ...(iconUrl ? { image: iconUrl.startsWith("http") ? iconUrl : `${SITE_URL}${iconUrl}` } : {}),
           offers: {
             "@type": "Offer",
             price: app.price_agorot ? (app.price_agorot / 100).toFixed(2) : "0",
