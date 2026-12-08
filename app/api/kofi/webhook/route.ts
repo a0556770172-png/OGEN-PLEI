@@ -31,7 +31,8 @@ export async function POST(request: Request) {
   if (typeof payload.verification_token !== "string" || !tokenMatches(payload.verification_token, expected)) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
-  if (payload.type !== "Donation") return NextResponse.json({ ok: true, ignored: true });
+  // Ko-fi מסמן תרומה חד-פעמית כ-"Tip" (בדף ההגדרות של ה-webhook). "Donation" נתמך לגיבוי.
+  if (payload.type !== "Tip" && payload.type !== "Donation") return NextResponse.json({ ok: true, ignored: true });
 
   const txId = String(payload.kofi_transaction_id || "");
   if (!txId) return NextResponse.json({ error: "missing transaction id" }, { status: 400 });
