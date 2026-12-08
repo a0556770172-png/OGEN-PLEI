@@ -137,6 +137,9 @@ export default async function ProfilePage() {
         </div>
       </div>
 
+      {/* ---- PRO MAX בתרומה של 5$ (לכל מי שאין לו PRO MAX) ---- */}
+      {!profile.is_pro_max && <ProMaxBuyBox />}
+
       {/* ---- ג'וקר (אם קיים) ---- */}
       {profile.size_override_mb && (
         <div className="card flex w-full items-center gap-4 border border-gold/40 bg-gold/5 p-6">
@@ -208,7 +211,6 @@ export default async function ProfilePage() {
 
       {/* ---- פרטים אישיים ---- */}
       <section className="flex flex-col gap-3">
-        {!profile.is_pro_max && <ProMaxBuyBox />}
         {isDeveloper && (
           <BusinessPanel visible={businessVisible} isProMax={!!profile.is_pro_max} isBusiness={!!profile.is_business} />
         )}
