@@ -50,10 +50,13 @@ export default function AppUploadForm({
   targetApp,
   maxScreenshots = LIMITS.free.maxScreenshots,
   maxFileMb,
-  bigUploadMb = null
+  bigUploadMb = null,
+  canSetPrice = false
 }: {
   mode?: "new" | "update";
   targetApp?: AppRow;
+  // מסלול עסקי: מציג שדה מחיר (רק כשהחשבון עסקי והמסלול גלוי). השרת בודק את זה שוב.
+  canSetPrice?: boolean;
   // מכסות המסלול של המעלה (בהעלאה חדשה בלבד). bigUploadMb - ההעלאה החודשית של PRO MAX, כשהיא זמינה.
   maxScreenshots?: number;
   maxFileMb?: number;
@@ -87,6 +90,7 @@ export default function AppUploadForm({
   // העלאה שיתופית: שני שותפים שווים באפליקציה (המוניטין מתחלק ביניהם, ושניהם יכולים לערוך).
   const [shared, setShared] = useState(false);
   const [partnerUsername, setPartnerUsername] = useState("");
+  const [priceNis, setPriceNis] = useState("");
   const [partnerChecked, setPartnerChecked] = useState<string | null>(null); // שם שאומת מול השרת
   const [partnerChecking, setPartnerChecking] = useState(false);
   const [error, setError] = useState("");
@@ -394,7 +398,8 @@ export default function AppUploadForm({
           packageName,
           screenshotKeys,
           videoKey: uploadedVideoKey,
-          ...(!isUpdate && shared ? { partnerUsername: partnerUsername.trim() } : {})
+          ...(!isUpdate && shared ? { partnerUsername: partnerUsername.trim() } : {}),
+          ...(!isUpdate && canSetPrice && priceNis ? { priceAgorot: Number(priceNis) * 100 } : {})
         })
       });
       const finalizeJson = await finalizeRes.json();
@@ -542,6 +547,21 @@ export default function AppUploadForm({
           </div>
         ) : (
           <form onSubmit={openConfirm} className="flex flex-col gap-4">
+            {!isUpdate && canSetPrice && (
+              <div className="flex flex-col gap-2">
+                <p className="text-sm font-bold text-white">מחיר (אופציונלי - השאירו ריק לאפליקציה חינמית)</p>
+                <div className="flex items-center gap-2">
+                  <input
+                    value={priceNis}
+                    onChange={(e) => setPriceNis(e.target.value.replace(/[^\d]/g, ""))}
+                    inputMode="numeric"
+                    placeholder="למשל 15"
+                    className="input w-32"
+                  />
+                  <span className="text-sm text-gray-400">₪ (בין 1 ל-1,000)</span>
+                </div>
+              </div>
+            )}
             {!isUpdate && (
               <div className="flex flex-col gap-3">
                 <p className="text-sm font-bold text-white">איך להעלות את האפליקציה?</p>

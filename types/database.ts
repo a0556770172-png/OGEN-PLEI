@@ -18,6 +18,9 @@ export interface Profile {
   is_pro_max: boolean;
   pro_max_status: "none" | "earned" | "granted" | "revoked";
   pro_max_big_upload_used_at: string | null;
+  // חשבון עסקי (מיגרציה 0091) - נפתח רק ל-PRO MAX; מאפשר מחיר לאפליקציות.
+  is_business: boolean;
+  business_enabled_at: string | null;
   points: number;
   banned: boolean;
   ban_reason: string | null;
@@ -93,6 +96,9 @@ export interface AppRow {
   developer_id: string;
   // שותף באפליקציה שיתופית (בעלות משותפת של שני משתמשים) - null באפליקציה רגילה. ראו lib/partners.ts.
   partner_id?: string | null;
+  // מסלול עסקי (מיגרציה 0091): מחיר באגורות, null = חינמית. last_sale_at = מכירה אחרונה.
+  price_agorot?: number | null;
+  last_sale_at?: string | null;
   name: string;
   short_description: string;
   description_html: string;

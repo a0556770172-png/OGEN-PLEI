@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requireUploader } from "@/lib/apiTokens";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { awardUploadPointsOnce } from "@/lib/points";
-import { planFor } from "@/lib/constants";
+import { planFor, PAYMENTS } from "@/lib/constants";
 import { effectiveMaxUploadMb, consumeOversizeGrant } from "@/lib/uploadQuota";
 import { notifyForApprovedApp } from "@/lib/notifications";
 import { sanitizeUserHtml } from "@/lib/sanitizeHtml";
@@ -15,6 +15,7 @@ import { validateVideoRequest, isValidVideoKey } from "@/lib/media";
 import { resolvePartner } from "@/lib/partners";
 import { notifyUsers } from "@/lib/notifications";
 import { verifyUploadedFile } from "@/lib/uploadVerify";
+import { businessTrackReleased, isBusinessTrackVisible } from "@/lib/businessTrack";
 
 export async function POST(request: Request) {
   const result = await requireUploader(request);
@@ -27,7 +28,23 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json();
-  const { name, shortDescription, descriptionHtml, version, category, fileKey, fileName, iconKey, minAndroidVersion, offlineSupport, zipTarget, packageName, screenshotKeys, videoKey, partnerUsername } = body;
+  const { name, shortDescription, descriptionHtml, version, category, fileKey, fileName, iconKey, minAndroidVersion, offlineSupport, zipTarget, packageName, screenshotKeys, videoKey, partnerUsername, priceAgorot: rawPriceAgorot } = body;
+
+  // מחיר (באגורות) - רק בחשבון עסקי (PRO MAX). בלי מחיר = אפליקציה חינמית כמו עד היום.
+  let priceAgorot: number | null = null;
+  if (rawPriceAgorot !== undefined && rawPriceAgorot !== null && rawPriceAgorot !== "") {
+    if (!isBusinessTrackVisible(profile, await businessTrackReleased())) {
+      return NextResponse.json({ error: "מחיר לאפליקציה אינו זמין כרגע" }, { status: 403 });
+    }
+    if (!profile.is_business || !profile.is_pro_max) {
+      return NextResponse.json({ error: "מחיר לאפליקציה זמין רק בחשבון עסקי (PRO MAX)" }, { status: 403 });
+    }
+    const n = Number(rawPriceAgorot);
+    if (!Number.isInteger(n) || n < PAYMENTS.minPriceAgorot || n > PAYMENTS.maxPriceAgorot) {
+      return NextResponse.json({ error: "המחיר חייב להיות בין 1 ל-1,000 ₪" }, { status: 400 });
+    }
+    priceAgorot = n;
+  }
   // "אופליין / אונליין / לא ידוע" - נשאל תמיד באותה חלונית אישור כמו שאלת הנטפרי; אם משום
   // מה לא הגיע ערך תקין (למשל מטופס ישן שעוד לא עודכן), נופלים חזרה ל"לא ידוע" בלי להכשיל
   // את ההעלאה כולה בגלל זה.
@@ -117,6 +134,7 @@ export async function POST(request: Request) {
       // סידור אוטומטי: APK -> אפליקציות, תוכנה -> תוכנות, ZIP -> לפי בחירת המשתמש (lib/fileKind.ts)
       platform_override: platformOverrideFor(String(fileName), zipTarget),
       status: initialStatus,
+      ...(priceAgorot != null ? { price_agorot: priceAgorot } : {}),
       ...(initialStatus === "approved" ? { reviewed_by: user.id, reviewed_at: new Date().toISOString() } : {})
     })
     .select()

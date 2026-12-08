@@ -20,6 +20,28 @@ export const PRO_MAX = {
   bigUploadEveryDays: 30
 };
 
+// מסלול עסקי - ראו lib/payments/* ו-supabase/migrations/0091_business_track.sql.
+export const PAYMENTS = {
+  // חלק האתר מהנטו (אחרי עמלת חברת הסליקה). השאר למפתח (ואם יש שותף - מתחלק ביניהם שווה בשווה).
+  siteSharePercent: 35,
+  // אפליקציה בתשלום שלא נמכרה כל כך הרבה ימים יורדת מהמדף הפרימיום (לא נמחקת).
+  premiumDaysWithoutSale: 30,
+  // טווח מחיר באגורות (₪): 1₪ עד 1,000₪.
+  minPriceAgorot: 100,
+  maxPriceAgorot: 100000,
+  // חשבון עסקי - רק למי שיש לו PRO MAX.
+  businessRequires: "pro_max" as const
+};
+
+// תרומה ל-Ko-fi שמעניקה PRO MAX (קוד חד-פעמי בהודעה). ראו app/api/kofi/webhook.
+export const KOFI = {
+  url: "https://ko-fi.com/aishivsheramlumad",
+  minAmountUsd: 3,
+  currency: "USD",
+  // זמן תוקף קוד התרומה.
+  codeValidDays: 7
+};
+
 export type PlanFlags = { is_pro?: boolean | null; is_pro_max?: boolean | null };
 
 export function planFor(p: PlanFlags | null | undefined) {

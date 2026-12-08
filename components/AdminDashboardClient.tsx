@@ -55,6 +55,7 @@ export default function AdminDashboardClient({
   councilAutoApprovedCount,
   requireEmailVerification,
   forumButtonVisible,
+  businessTrackReleased,
   currentProfile,
   banAppeals,
   referralEvents,
@@ -74,6 +75,7 @@ export default function AdminDashboardClient({
   councilAutoApprovedCount: number;
   requireEmailVerification: boolean;
   forumButtonVisible: boolean;
+  businessTrackReleased: boolean;
   currentProfile: Profile;
   banAppeals: BanAppeal[];
   referralEvents: ReferralEvent[];
@@ -209,7 +211,7 @@ export default function AdminDashboardClient({
       {tab === "siteRules" && <SiteRulesEditorPanel isAdmin={true} />}
       {tab === "settings" && (
         <>
-          <SiteSettingsPanel requireEmailVerification={requireEmailVerification} forumButtonVisible={forumButtonVisible} />
+          <SiteSettingsPanel requireEmailVerification={requireEmailVerification} forumButtonVisible={forumButtonVisible} businessTrackReleased={businessTrackReleased} />
           <EmailNotificationsPanel />
           <MigrationEmailPanel />
         </>

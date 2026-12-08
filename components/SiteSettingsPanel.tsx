@@ -1,20 +1,43 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { MailWarning, Loader2, Eye, EyeOff, MessageSquare } from "lucide-react";
+import { MailWarning, Loader2, Eye, EyeOff, MessageSquare, Briefcase } from "lucide-react";
 
 export default function SiteSettingsPanel({
   requireEmailVerification,
-  forumButtonVisible
+  forumButtonVisible,
+  businessTrackReleased
 }: {
   requireEmailVerification: boolean;
   forumButtonVisible: boolean;
+  businessTrackReleased: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [value, setValue] = useState(requireEmailVerification);
   const [forumBusy, setForumBusy] = useState(false);
   const [forumVisible, setForumVisible] = useState(forumButtonVisible);
+  const [businessBusy, setBusinessBusy] = useState(false);
+  const [businessReleased, setBusinessReleased] = useState(businessTrackReleased);
+
+  async function toggleBusiness() {
+    const next = !businessReleased;
+    if (next && !confirm("לשחרר את המסלול העסקי לכל המשתמשים? עד עכשיו הוא גלוי רק לך.")) return;
+    setBusinessBusy(true);
+    const res = await fetch("/api/admin/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ businessTrackReleased: next })
+    });
+    setBusinessBusy(false);
+    if (res.ok) {
+      setBusinessReleased(next);
+      router.refresh();
+    } else {
+      const j = await res.json().catch(() => ({}));
+      alert(j.error || "שגיאה בעדכון ההגדרה");
+    }
+  }
 
   async function toggle() {
     const next = !value;
@@ -109,6 +132,33 @@ export default function SiteSettingsPanel({
           <span className={`flex items-center gap-1.5 text-sm font-bold ${forumVisible ? "text-primary-light" : "text-gray-400"}`}>
             {forumVisible ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
             {forumVisible ? "כפתור הפורום מוצג בעמוד הבית" : "כפתור הפורום מוסתר לגמרי"}
+          </span>
+        )}
+      </div>
+    </div>
+    <div className="card flex flex-col gap-4 p-6">
+      <div className="flex items-center gap-2 text-lg font-bold text-white">
+        <Briefcase className="h-5 w-5 text-primary-light" /> מסלול עסקי (אפליקציות בתשלום)
+      </div>
+      <p className="text-sm text-gray-400">
+        כשהאפשרות כבויה, רק המנהל רואה את המסלול: חשבון עסקי, מחיר בהעלאה, מדף הפרימיום והרכישה. כשהיא פעילה, כל משתמש PRO MAX יכול לפתוח חשבון עסקי.
+        האתר החינמי לא משתנה בשום מצב.
+      </p>
+      <div className="flex items-center gap-3">
+        <button
+          onClick={toggleBusiness}
+          disabled={businessBusy}
+          className={`relative h-8 w-14 shrink-0 rounded-full transition ${businessReleased ? "bg-primary" : "bg-surface2"}`}
+        >
+          <span
+            className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition ${businessReleased ? "right-1" : "right-7"}`}
+          />
+        </button>
+        {businessBusy ? (
+          <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
+        ) : (
+          <span className={`text-sm font-bold ${businessReleased ? "text-primary-light" : "text-gray-400"}`}>
+            {businessReleased ? "המסלול משוחרר לכל המשתמשים" : "המסלול גלוי רק למנהל"}
           </span>
         )}
       </div>

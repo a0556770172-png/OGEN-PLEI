@@ -12,6 +12,8 @@ import { getCategoriesServer } from "@/lib/categories";
 import { formatFileSize } from "@/lib/format";
 import StatusBadge from "@/components/StatusBadge";
 import DownloadButton from "@/components/DownloadButton";
+import BuyAppButton from "@/components/BuyAppButton";
+import { businessTrackReleased, isBusinessTrackVisible } from "@/lib/businessTrack";
 import ReportsMenu from "@/components/ReportsMenu";
 import AppLikeButton from "@/components/AppLikeButton";
 import AppReviews from "@/components/AppReviews";
@@ -124,6 +126,8 @@ export default async function AppDetailPage({ params }: { params: { slug: string
   }
   const category = categories.find((c) => c.value === app.category)?.label ?? app.category;
   const isPaused = app.download_paused || (app.download_paused_until ? new Date(app.download_paused_until).getTime() > Date.now() : false);
+  // כפתור רכישה רק למי שרואה את המסלול העסקי (כרגע: מנהל, או כולם אחרי שחרור).
+  const showBuy = app.price_agorot != null && isBusinessTrackVisible(profile, await businessTrackReleased());
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -179,6 +183,7 @@ export default async function AppDetailPage({ params }: { params: { slug: string
                   </>
                 }
               />
+              {showBuy && app.price_agorot != null && <BuyAppButton appId={app.id} priceAgorot={app.price_agorot} />}
             </div>
             <div className="mt-3 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
               <ScreenshotsButton keys={app.screenshot_keys} videoKey={app.video_key} appName={app.name} />

@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 import { getCurrentProfile } from "@/lib/profile";
+import BusinessPanel from "@/components/BusinessPanel";
+import { businessTrackReleased, isBusinessTrackVisible } from "@/lib/businessTrack";
 import { getAvatarUrl } from "@/lib/avatar";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { planFor, PRO_MAX } from "@/lib/constants";
@@ -34,6 +36,7 @@ function SectionHeader({ title, hint }: { title: string; hint?: string }) {
 
 export default async function ProfilePage() {
   const { user, profile } = await getCurrentProfile();
+  const businessVisible = isBusinessTrackVisible(profile, await businessTrackReleased());
   if (!user || !profile) redirect("/login");
 
   const avatarUrl = await getAvatarUrl(profile.avatar_key, profile.role);
@@ -204,6 +207,10 @@ export default async function ProfilePage() {
 
       {/* ---- פרטים אישיים ---- */}
       <section className="flex flex-col gap-3">
+        {isDeveloper && (
+          <BusinessPanel visible={businessVisible} isProMax={!!profile.is_pro_max} isBusiness={!!profile.is_business} />
+        )}
+
         <SectionHeader title="הפרטים שלי" hint="תמונה, תגיות, וחיבור לפרופיל מתמחים טופ - מה שאחרים רואים עליכם" />
         <div className="card w-full p-6 sm:p-8">
           <AvatarUploadForm currentAvatarUrl={avatarUrl} username={profile.username} />

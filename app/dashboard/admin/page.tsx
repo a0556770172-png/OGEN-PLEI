@@ -68,6 +68,7 @@ export default async function AdminDashboard() {
         councilAutoApprovedCount={councilAutoApprovedCount}
         requireEmailVerification={siteSettings.require_email_verification}
         forumButtonVisible={siteSettings.forum_button_visible}
+        businessTrackReleased={siteSettings.business_track_released}
         currentProfile={profile}
         banAppeals={banAppeals}
         referralEvents={referralEvents}

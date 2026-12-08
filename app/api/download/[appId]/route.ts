@@ -7,6 +7,7 @@ import { awardAppPoints } from "@/lib/points";
 import { maybeGrantProMaxForApp } from "@/lib/proMax";
 import { isAppHolder } from "@/lib/partners";
 import { notifyQualityThresholds } from "@/lib/qualityAlerts";
+import { hasPaidAccess } from "@/lib/payments/orders";
 
 export async function POST(request: Request, { params }: { params: { appId: string } }) {
   const supabase = createServerSupabase();
@@ -43,10 +44,18 @@ export async function POST(request: Request, { params }: { params: { appId: stri
     }
   }
 
+  // אפליקציה בתשלום (מסלול עסקי): רק בעלים/צוות או מי שרכש אותה יכולים להוריד.
+  // אפליקציות חינמיות לא מושפעות מזה בכלל.
+  const isPaidApp = app.price_agorot != null;
+  if (isPaidApp && !isOwnerOrStaff && !(await hasPaidAccess(app.id, user.id, app))) {
+    return NextResponse.json({ error: "זו אפליקציה בתשלום - יש לרכוש אותה לפני ההורדה" }, { status: 402 });
+  }
+
   // ההורדה עצמה אינה מוגבלת יותר - כל משתמש יכול להוריד כמה שהוא רוצה. ההגבלה היחידה
   // היא על מתן הנקודות: רק 10 ההורדות הראשונות של המשתמש בכל 24 שעות מזכות בנקודות
   // (למפתח, ובעתיד גם למוריד אם יתווסף) - כדי למנוע זיוף נקודות ע"י הורדות חוזרות
   // ונשנות, בלי לחסום את היכולת להמשיך ולהוריד אפליקציות מעבר לזה.
+  // הורדה של אפליקציה בתשלום נספרת כמו כל הורדה (נקודות ו-PRO MAX).
   const DAILY_POINTS_DOWNLOAD_LIMIT = 10;
   let pointsEligible = isOwnerOrStaff ? false : true;
   if (pointsEligible) {
