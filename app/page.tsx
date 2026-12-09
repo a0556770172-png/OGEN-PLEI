@@ -3,7 +3,6 @@ import AppGrid from "@/components/AppGrid";
 import UpdatesPopup from "@/components/UpdatesPopup";
 import ReferralHomeBanner from "@/components/ReferralHomeBanner";
 import ForumMoveTour from "@/components/ForumMoveTour";
-import TopAdStrip from "@/components/TopAdStrip";
 import { getApprovedAppsLite, getIconUrl, slimForCard } from "@/lib/apps-data";
 import { isApk } from "@/lib/appKind";
 import { getCategoriesServer } from "@/lib/categories";
@@ -45,7 +44,6 @@ export default async function HomePage() {
   return (
     <div className="flex flex-col gap-12">
       {updates.length > 0 && <UpdatesPopup updates={updates} />}
-      <TopAdStrip />
       <ReferralHomeBanner />
       <ForumMoveTour />
       <HomeHero

@@ -5,6 +5,7 @@ import { Search, Smartphone, Monitor, SlidersHorizontal, ArrowDownWideNarrow, Ar
 import AppCard from "./AppCard";
 import AppModal from "./AppModal";
 import type { AppRow, Category } from "@/types/database";
+import TopAdStrip from "@/components/TopAdStrip";
 import { isApk } from "@/lib/appKind";
 
 // ReviewQueue ועוד מייבאים את isApk מכאן
@@ -355,6 +356,8 @@ export default function AppGrid({
           </button>
         )}
       </div>
+
+      <TopAdStrip />
 
       {hotOpen && (
         <div className="fire-banner flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm">
