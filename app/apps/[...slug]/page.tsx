@@ -18,6 +18,7 @@ import BuyAppButton from "@/components/BuyAppButton";
 import { businessTrackReleased, isBusinessTrackVisible } from "@/lib/businessTrack";
 import ReportsMenu from "@/components/ReportsMenu";
 import AppLikeButton from "@/components/AppLikeButton";
+import TopAdStrip from "@/components/TopAdStrip";
 import AppReviews from "@/components/AppReviews";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { getCurrentProfile } from "@/lib/profile";
@@ -158,6 +159,7 @@ export default async function AppDetailPage({ params }: { params: { slug: string
 
   return (
     <div className="mx-auto max-w-4xl">
+      <TopAdStrip />
       {appJsonLd && (
         <script
           type="application/ld+json"
