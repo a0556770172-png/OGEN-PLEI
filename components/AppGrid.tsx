@@ -48,6 +48,15 @@ export default function AppGrid({
   loggedIn?: boolean;
 }) {
   const [query, setQuery] = useState("");
+  // אפליקציית אנדרואיד פותחת את החנות עם ?q=... כשהמשתמש חיפש מתוכה - ממלאים את שדה החיפוש מהכתובת.
+  useEffect(() => {
+    try {
+      const q = new URLSearchParams(window.location.search).get("q");
+      if (q) setQuery(q.slice(0, 100));
+    } catch {
+      // כתובת לא קריאה - פשוט מתחילים בלי חיפוש
+    }
+  }, []);
   const [category, setCategory] = useState("all");
   const [mainTab, setMainTab] = useState<"apps" | "software">("apps");
   // סרגל המיון מוסתר כברירת מחדל (פיצ'ר 3, דגש עיצובי - מניעת עומס), נפתח באייקון קטן ליד החיפוש.
@@ -269,6 +278,9 @@ export default function AppGrid({
             <Search className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-gray-500" />
             <input
               dir="rtl"
+              type="search"
+              enterKeyHint="search"
+              autoComplete="off"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={mainTab === "apps" ? "חיפוש אפליקציה..." : "חיפוש תוכנה..."}

@@ -41,6 +41,10 @@
     <string name="update_failed_now">העדכון נכשל. בדקו את החיבור ונסו שוב</string>
     <string name="webview_old">רכיב התצוגה (Android System WebView) במכשיר ישן. מומלץ לעדכן אותו כדי שהאתר יוצג כראוי.</string>
     <string name="ok">הבנתי</string>
+    <string name="search_title">חיפוש בחנות</string>
+    <string name="search_hint">שם אפליקציה או תוכנה</string>
+    <string name="search_go">חיפוש</string>
+    <string name="search_fab">חיפוש</string>
     <string name="update_required">יצאה גרסה חדשה של עוגן פליי. כדי להמשיך להשתמש באפליקציה צריך לעדכן.</string>
     <string name="update_downloading">מוריד את העדכון…</string>
     <string name="update_ready">העדכון מוכן — לחצו להתקנה</string>

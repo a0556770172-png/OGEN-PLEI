@@ -84,6 +84,19 @@
                 android:layout_height="wrap_content"
                 android:text="@string/open_downloads" />
         </LinearLayout>
+
+        <!-- כפתור חיפוש צף: מופיע רק בחנות (ראו selectTab) -->
+        <com.google.android.material.floatingactionbutton.FloatingActionButton
+            android:id="@+id/searchFab"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|start"
+            android:layout_margin="16dp"
+            android:contentDescription="@string/search_fab"
+            android:visibility="gone"
+            app:backgroundTint="@color/primary"
+            app:srcCompat="@drawable/ic_search"
+            app:tint="#FFFFFFFF" />
     </FrameLayout>
 
     <com.google.android.material.bottomnavigation.BottomNavigationView

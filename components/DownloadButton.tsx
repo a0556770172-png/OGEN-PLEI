@@ -134,8 +134,8 @@ export default function DownloadButton({
       <p className="flex items-center gap-1 text-xs text-gray-500"><Lock className="h-3 w-3" /> נדרשת התחברות להורדה</p>
 
       {confirmOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-sm rounded-2xl border border-gold/30 bg-surface p-6 text-center">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4">
+          <div className="m-auto w-full max-w-sm rounded-2xl border border-gold/30 bg-surface p-6 text-center">
             <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-gold/15 text-gold">
               <AlertTriangle className="h-5 w-5" />
             </div>

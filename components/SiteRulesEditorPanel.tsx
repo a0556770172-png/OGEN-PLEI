@@ -131,8 +131,8 @@ export default function SiteRulesEditorPanel({ isAdmin }: { isAdmin: boolean }) 
       </div>
 
       {showPublishConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-surface p-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4">
+          <div className="m-auto w-full max-w-md rounded-2xl border border-white/10 bg-surface p-6">
             <div className="mb-3 flex items-center gap-2">
               <Megaphone className="h-5 w-5 text-gold" />
               <h2 className="text-lg font-bold text-white">פרסום עדכון לכל המשתמשים</h2>

@@ -32,8 +32,8 @@ export function useApprovalReminder() {
   }
 
   const dialog = opts ? (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4" dir="rtl" onClick={(e) => e.target === e.currentTarget && finish(false)}>
-      <div className="w-full max-w-md rounded-2xl border border-gold/30 bg-surface p-6">
+    <div className="fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-black/70 p-4" dir="rtl" onClick={(e) => e.target === e.currentTarget && finish(false)}>
+      <div className="m-auto w-full max-w-md rounded-2xl border border-gold/30 bg-surface p-6">
         <div className="mb-3 flex items-center gap-2">
           <ShieldAlert className="h-5 w-5 text-gold" />
           <h2 className="text-lg font-bold text-white">רגע לפני האישור</h2>

@@ -348,11 +348,11 @@ export default function SuggestAppPage() {
       </motion.form>
 
       {showConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4">
           <motion.div
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="w-full max-w-md rounded-2xl border border-white/10 bg-surface p-6"
+            className="m-auto w-full max-w-md rounded-2xl border border-white/10 bg-surface p-6"
           >
             <div className="mb-4 flex items-center gap-2">
               <ShieldAlert className="h-5 w-5 text-gold" />

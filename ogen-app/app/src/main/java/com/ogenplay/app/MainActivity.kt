@@ -14,8 +14,10 @@ import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
 import android.os.Message
+import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
@@ -27,6 +29,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -110,6 +113,7 @@ class MainActivity : AppCompatActivity() {
         ui.refresh.setOnRefreshListener { web.reload() }
         ui.retry.setOnClickListener { retry() }
         ui.offlineDownloads.setOnClickListener { openDownloads() }
+        ui.searchFab.setOnClickListener { showSearch() }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = goBack()
@@ -466,11 +470,45 @@ class MainActivity : AppCompatActivity() {
         selecting = true
         ui.nav.selectedItemId = id
         selecting = false
+        ui.searchFab.visibility = if (id == R.id.nav_store) View.VISIBLE else View.GONE
     }
 
     private fun open(path: String) {
         ui.offline.visibility = View.GONE
         web.loadUrl(Config.BASE + path)
+    }
+
+    /** חיפוש בחנות: שדה קטן נפתח, והתוצאות מוצגות באתר עצמו (אותו חיפוש שיש בדף הבית). */
+    private fun showSearch() {
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val input = EditText(this).apply {
+            hint = getString(R.string.search_hint)
+            inputType = InputType.TYPE_CLASS_TEXT
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            isSingleLine = true
+            setPadding(pad, pad, pad, pad)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.search_title)
+            .setView(input)
+            .setPositiveButton(R.string.search_go) { _, _ -> search(input.text.toString()) }
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        input.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId != EditorInfo.IME_ACTION_SEARCH) return@setOnEditorActionListener false
+            dialog.dismiss()
+            search(input.text.toString())
+            true
+        }
+        dialog.show()
+        input.requestFocus()
+    }
+
+    private fun search(text: String) {
+        val query = text.trim().take(100)
+        if (query.isEmpty()) return
+        ui.offline.visibility = View.GONE
+        web.loadUrl(Config.BASE + "/?q=" + Uri.encode(query))
     }
 
     private fun openDownloads() = startActivity(Intent(this, DownloadsActivity::class.java))

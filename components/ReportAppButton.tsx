@@ -78,8 +78,8 @@ export default function ReportAppButton({ appId, open: openProp, onClose }: { ap
       )}
 
       {open && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/70 p-4" dir="rtl">
-          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-surface p-6">
+        <div className="fixed inset-0 z-[110] flex items-center justify-center overflow-y-auto bg-black/70 p-4" dir="rtl">
+          <div className="m-auto w-full max-w-md rounded-2xl border border-white/10 bg-surface p-6">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="flex items-center gap-2 text-lg font-bold text-white">
                 <Flag className="h-4 w-4 text-red-400" /> דיווח על האפליקציה

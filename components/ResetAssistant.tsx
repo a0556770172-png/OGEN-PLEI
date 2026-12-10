@@ -278,8 +278,8 @@ function EscalateModal({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" dir="rtl">
-      <div className="w-full max-w-sm rounded-2xl border border-border bg-bg p-5 shadow-2xl">
+    <div className="fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm" dir="rtl">
+      <div className="m-auto w-full max-w-sm rounded-2xl border border-border bg-bg p-5 shadow-2xl">
         <div className="mb-3 flex items-center justify-between">
           <span className="font-black text-white">פנייה לצוות - איפוס סיסמה</span>
           <button onClick={onClose} className="rounded-md p-1 text-gray-500 hover:text-white">
