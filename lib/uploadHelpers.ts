@@ -2,23 +2,34 @@
 
 // עוזר משותף להעלאת קובץ ישירות ל-Cloudflare R2 דרך Presigned URL.
 // משמש גם בהעלאת אפליקציה חדשה וגם בהעלאת גרסה חדשה לאפליקציה קיימת.
-export async function putToR2(url: string, file: File) {
-  let res: Response;
-  try {
-    res = await fetch(url, {
-      method: "PUT",
-      body: file,
-      headers: { "Content-Type": file.type || "application/octet-stream" }
-    });
-  } catch {
+// משתמשים ב-XMLHttpRequest (ולא fetch) כי רק הוא מדווח על התקדמות שליחה אמיתית.
+// onProgress מקבל את מספר הבייטים שכבר נשלחו מהקובץ הזה.
+export function putToR2(url: string, file: File, onProgress?: (loaded: number) => void): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", url, true);
+    xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress?.(e.loaded);
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress?.(file.size);
+        resolve();
+      } else {
+        reject(new Error(`העלאת הקובץ נכשלה (קוד ${xhr.status}). בדקו שהדלי וההרשאות ב-R2 מוגדרים נכון.`));
+      }
+    };
     // דפדפן שחוסם בקשת PUT ישירה ל-R2 (בד"כ עקב חוסר הגדרת CORS על הדלי) זורק שגיאת "Failed to fetch"
-    throw new Error(
-      "ההעלאה לשרת האחסון נכשלה (Failed to fetch) — לרוב זה קורה כי לדלי ה-R2 חסרה מדיניות CORS. יש להגדיר CORS Policy בדלי ב-Cloudflare (ראו README, סעיף פתרון תקלות) ולנסות שוב."
-    );
-  }
-  if (!res.ok) {
-    throw new Error(`העלאת הקובץ נכשלה (קוד ${res.status}). בדקו שהדלי וההרשאות ב-R2 מוגדרים נכון.`);
-  }
+    xhr.onerror = () =>
+      reject(
+        new Error(
+          "ההעלאה לשרת האחסון נכשלה (Failed to fetch) — לרוב זה קורה כי לדלי ה-R2 חסרה מדיניות CORS. יש להגדיר CORS Policy בדלי ב-Cloudflare (ראו README, סעיף פתרון תקלות) ולנסות שוב."
+        )
+      );
+    xhr.onabort = () => reject(new Error("ההעלאה בוטלה"));
+    xhr.send(file);
+  });
 }
 
 // סוגי הקבצים שהשרת יודע לחלץ מהם אייקון (lib/icon): אנדרואיד, תוכנות ווינדוס, ו-ZIP שמכיל תוכנה.

@@ -1,10 +1,12 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { Gift, Send, Loader2, AlertCircle, CheckCircle2, FileArchive, Image as ImageIcon, ShieldAlert, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { putToR2 } from "@/lib/uploadHelpers";
+import { UploadTracker, type UploadSnapshot } from "@/lib/uploadProgress";
+import UploadProgress from "@/components/UploadProgress";
 import { MIN_ANDROID_VERSIONS } from "@/lib/androidVersions";
 import { parseApkForForm } from "@/lib/apkManifest";
 import RichTextEditor from "@/components/RichTextEditor";
@@ -55,6 +57,14 @@ export default function SuggestAppPage() {
     if (found.length) setAutoDetected(found);
   }
   const [busy, setBusy] = useState(false);
+  // מעקב התקדמות אמיתי להעלאה (אחוזים, מהירות, זמן שנותר)
+  const [progress, setProgress] = useState<UploadSnapshot | null>(null);
+  const trackerRef = useRef<UploadTracker | null>(null);
+  useEffect(() => {
+    if (!busy) return;
+    const id = setInterval(() => trackerRef.current?.tick(), 1000);
+    return () => clearInterval(id);
+  }, [busy]);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const [mySuggestions, setMySuggestions] = useState<AppSuggestion[]>([]);
@@ -111,6 +121,7 @@ export default function SuggestAppPage() {
     }
     setShowConfirm(false);
     setBusy(true);
+    setProgress(null);
     setError("");
     setSuccess(false);
     try {
@@ -130,14 +141,25 @@ export default function SuggestAppPage() {
       const initJson = await initRes.json();
       if (!initRes.ok) throw new Error(initJson.error || "שגיאה באתחול ההעלאה");
 
-      await putToR2(initJson.uploadUrl, file);
+      const tracker = new UploadTracker(setProgress);
+      trackerRef.current = tracker;
+      const parts: Array<{ id: string; size: number }> = [{ id: "app", size: file.size }];
+      if (icon && initJson.iconUploadUrl) parts.push({ id: "icon", size: icon.size });
+      if (Array.isArray(initJson.screenshotUploads)) {
+        initJson.screenshotUploads.forEach((_: unknown, i: number) => parts.push({ id: `shot${i}`, size: screenshots[i]?.size ?? 0 }));
+      }
+      if (video && initJson.videoUpload) parts.push({ id: "video", size: video.size });
+      tracker.begin(parts);
+
+      await putToR2(initJson.uploadUrl, file, (loaded) => tracker.report("app", loaded));
 
       let uploadedIconKey: string | null = null;
       if (icon && initJson.iconUploadUrl) {
         try {
-          await putToR2(initJson.iconUploadUrl, icon);
+          await putToR2(initJson.iconUploadUrl, icon, (loaded) => tracker.report("icon", loaded));
           uploadedIconKey = initJson.iconKey;
         } catch {
+          tracker.skip("icon");
           // אייקון הוא תוספת "רכה" - אם ההעלאה שלו נכשלת, לא מאבדים בגללה את כל ההצעה
         }
       }
@@ -147,9 +169,10 @@ export default function SuggestAppPage() {
       if (Array.isArray(initJson.screenshotUploads)) {
         for (let i = 0; i < initJson.screenshotUploads.length; i++) {
           try {
-            await putToR2(initJson.screenshotUploads[i].uploadUrl, screenshots[i]);
+            await putToR2(initJson.screenshotUploads[i].uploadUrl, screenshots[i], (loaded) => tracker.report(`shot${i}`, loaded));
             screenshotKeys.push(initJson.screenshotUploads[i].key);
           } catch {
+            tracker.skip(`shot${i}`);
             // מדלגים על התמונה שנכשלה
           }
         }
@@ -158,9 +181,10 @@ export default function SuggestAppPage() {
       let uploadedVideoKey: string | null = null;
       if (video && initJson.videoUpload) {
         try {
-          await putToR2(initJson.videoUpload.uploadUrl, video);
+          await putToR2(initJson.videoUpload.uploadUrl, video, (loaded) => tracker.report("video", loaded));
           uploadedVideoKey = initJson.videoUpload.key;
         } catch {
+          tracker.skip("video");
           // סרטון הוא תוספת "רכה" - לא מפילים את ההצעה בגללו
         }
       }
@@ -341,6 +365,7 @@ export default function SuggestAppPage() {
           <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} className="input-field resize-none" placeholder="למה כדאי להוסיף אותה?" />
         </div>
 
+        {busy && <UploadProgress snapshot={progress} label="מעלה את ההצעה..." />}
         <button type="submit" disabled={busy || !file} className="btn-primary mt-2 w-full sm:w-auto">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           שליחת ההצעה

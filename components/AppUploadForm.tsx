@@ -6,6 +6,8 @@ import { UploadCloud, Loader2, AlertCircle, CheckCircle2, FileArchive, Image as 
 import RichTextEditor from "@/components/RichTextEditor";
 import UploadSuccess from "@/components/UploadSuccess";
 import { putToR2, extractIconFailureReason, AUTO_ICON_FILE } from "@/lib/uploadHelpers";
+import { UploadTracker, type UploadSnapshot } from "@/lib/uploadProgress";
+import UploadProgress from "@/components/UploadProgress";
 import { MIN_ANDROID_VERSIONS } from "@/lib/androidVersions";
 import { parseApkForForm } from "@/lib/apkManifest";
 import FileKindNotice from "@/components/FileKindNotice";
@@ -95,6 +97,14 @@ export default function AppUploadForm({
   const [partnerChecking, setPartnerChecking] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState<"idle" | "uploading" | "extracting-icon" | "needs-icon" | "done">("idle");
+  // מעקב התקדמות אמיתי (אחוזים, מהירות, זמן שנותר) - מתעדכן כל שנייה בזמן ההעלאה
+  const [progress, setProgress] = useState<UploadSnapshot | null>(null);
+  const trackerRef = useRef<UploadTracker | null>(null);
+  useEffect(() => {
+    if (status !== "uploading" && status !== "extracting-icon") return;
+    const id = setInterval(() => trackerRef.current?.tick(), 1000);
+    return () => clearInterval(id);
+  }, [status]);
   // מה שנשלף אוטומטית מתוך ה-APK בעת בחירת הקובץ (גרסת אנדרואיד מינ׳, מספר גרסה).
   const [autoDetected, setAutoDetected] = useState<string[]>([]);
 
@@ -279,6 +289,7 @@ export default function AppUploadForm({
   async function doUpload() {
     if (!file) { setError("יש לבחור קובץ להעלאה"); return; }
     setShowConfirm(false);
+    setProgress(null);
     setStatus("uploading");
     try {
       const initRes = await fetch(isUpdate ? `/api/apps/${targetApp.id}/update-proposal/upload-init` : "/api/apps/upload-init", {
@@ -300,8 +311,19 @@ export default function AppUploadForm({
       const initJson = await initRes.json();
       if (!initRes.ok) throw new Error(initJson.error || "שגיאה באתחול ההעלאה");
 
+      // כל החלקים שצפויים להישלח נרשמים מראש, כדי שהאחוזים יתייחסו לכל מה שבאמת עולה
+      const tracker = new UploadTracker(setProgress);
+      trackerRef.current = tracker;
+      const parts: Array<{ id: string; size: number }> = [{ id: "app", size: file.size }];
+      if (icon && initJson.iconUploadUrl) parts.push({ id: "icon", size: icon.size });
+      if (!isUpdate && Array.isArray(initJson.screenshotUploads)) {
+        initJson.screenshotUploads.forEach((_: unknown, i: number) => parts.push({ id: `shot${i}`, size: screenshots[i]?.size ?? 0 }));
+      }
+      if (!isUpdate && video && initJson.videoUpload) parts.push({ id: "video", size: video.size });
+      tracker.begin(parts);
+
       // מעלים קודם את קובץ האפליקציה עצמו — זה הקריטי. אם זה נכשל, עוצרים כאן.
-      await putToR2(initJson.uploadUrl, file);
+      await putToR2(initJson.uploadUrl, file, (loaded) => tracker.report("app", loaded));
 
       // האייקון עדיין תוספת "רכה" בשלב הזה: אם ההעלאה הידנית שלו נכשלת (למשל דלי
       // ה-assets שכחו להגדיר לו CORS), לא רוצים לאבד את קובץ האפליקציה הגדול שכבר
@@ -313,10 +335,11 @@ export default function AppUploadForm({
       const isApkUpload = /\.(apk|apks|xapk|apkm)$/i.test(file.name);
       if (icon && initJson.iconUploadUrl) {
         try {
-          await putToR2(initJson.iconUploadUrl, icon);
+          await putToR2(initJson.iconUploadUrl, icon, (loaded) => tracker.report("icon", loaded));
           uploadedIconKey = initJson.iconKey;
         } catch {
           iconUploadFailed = true;
+          tracker.skip("icon");
         }
       } else if (!isUpdate && canAutoExtract) {
         // לא הועלה אייקון ידנית — ננסה לחלץ אוטומטית מתוך קובץ ההתקנה עצמו.
@@ -360,9 +383,10 @@ export default function AppUploadForm({
       if (!isUpdate && Array.isArray(initJson.screenshotUploads)) {
         for (let i = 0; i < initJson.screenshotUploads.length; i++) {
           try {
-            await putToR2(initJson.screenshotUploads[i].uploadUrl, screenshots[i]);
+            await putToR2(initJson.screenshotUploads[i].uploadUrl, screenshots[i], (loaded) => tracker.report(`shot${i}`, loaded));
             screenshotKeys.push(initJson.screenshotUploads[i].key);
           } catch {
+            tracker.skip(`shot${i}`);
             // מדלגים על התמונה שנכשלה
           }
         }
@@ -372,9 +396,10 @@ export default function AppUploadForm({
       let uploadedVideoKey: string | null = null;
       if (!isUpdate && video && initJson.videoUpload) {
         try {
-          await putToR2(initJson.videoUpload.uploadUrl, video);
+          await putToR2(initJson.videoUpload.uploadUrl, video, (loaded) => tracker.report("video", loaded));
           uploadedVideoKey = initJson.videoUpload.key;
         } catch {
+          tracker.skip("video");
           // מדלגים - אפשר להוסיף סרטון מאוחר יותר בעריכת האפליקציה
         }
       }
@@ -758,6 +783,13 @@ export default function AppUploadForm({
               </div>
             )}
 
+            {(status === "uploading" || status === "extracting-icon") && (
+              <UploadProgress
+                snapshot={progress}
+                label="מעלה את האפליקציה..."
+                phase={status === "extracting-icon" ? "מחלץ אייקון מהקובץ..." : undefined}
+              />
+            )}
             <button type="submit" disabled={status === "uploading" || status === "extracting-icon"} className="btn-primary mt-2 w-full">
               {(status === "uploading" || status === "extracting-icon") ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
               {status === "extracting-icon" ? "מחלץ אייקון מהקובץ..." : status === "uploading" ? "מעלה..." : isUpdate ? "שלח עדכון לבדיקה" : "שלח לבדיקה"}
