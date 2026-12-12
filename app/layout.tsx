@@ -51,7 +51,9 @@ export const metadata: Metadata = {
   verification: {
     // אימות בעלות באתר לגוגל סרץ' קונסול - בנוסף לקובץ ה-HTML שהועלה ל-public/,
     // מתג meta זה משמש כשיטת אימות גיבוי חלופית (google-site-verification).
-    google: "0ac1856404bd19a0"
+    google: "0ac1856404bd19a0",
+    // אימות האתר מול רשת הפרסום Monetag (תג meta בשם "monetag").
+    other: { monetag: "3d54f09064fb681f217b836ec7c373b1" }
   },
   openGraph: {
     type: "website",
