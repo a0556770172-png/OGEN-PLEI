@@ -91,7 +91,7 @@ async function hagizra(url: URL): Promise<string[]> {
       else media.push("L\t" + (label.replace(/#/g, "").trim() || "קישור") + "\t" + clean);
       return "";
     });
-    t = t.replace(/\*\*|__|~~|`/g, "").replace(/[\u200e\u200f]/g, "");
+    t = t.replace(/\*\*|__|~~|`/g, "").replace(/[\u200e\u200f]/g, "").replace(/[\u{1F000}-\u{1FFFF}\u{2190}-\u{2BFF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}]/gu, "");
     const time = m.timestamp ? new Date(m.timestamp).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jerusalem" }) : "";
     const parts = t.split(/\n+/).map((x) => x.trim()).filter((x) => /[\p{L}\p{N}]/u.test(x));
     if (!parts.length && !media.length) continue;
