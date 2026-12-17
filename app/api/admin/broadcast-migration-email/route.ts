@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { fetchAll } from "@/lib/fetchAll";
 import { requireProfile } from "@/lib/auth-helpers";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 
@@ -91,16 +92,15 @@ export async function POST() {
 
   const admin = createAdminSupabase();
 
-  const { data: alreadySent } = await admin
-    .from("broadcast_email_log")
-    .select("user_id")
-    .eq("campaign", CAMPAIGN);
+  // כל מי שכבר קיבל - בלי דפדוף, מעל 1000 נמענים חלק מהם היו מקבלים את המייל שוב
+  const { data: alreadySent } = await fetchAll<{ user_id: string }>((from, to) =>
+    admin.from("broadcast_email_log").select("user_id").eq("campaign", CAMPAIGN).order("id").range(from, to)
+  );
   const alreadySentIds = new Set((alreadySent ?? []).map((r) => r.user_id as string));
 
-  const { data: profiles, error: profilesError } = await admin
-    .from("profiles")
-    .select("id, email, username")
-    .not("email", "is", null);
+  const { data: profiles, error: profilesError } = await fetchAll<{ id: string; email: string | null; username: string }>((from, to) =>
+    admin.from("profiles").select("id, email, username").not("email", "is", null).order("id").range(from, to)
+  );
 
   if (profilesError) {
     return NextResponse.json({ error: "שגיאה בשליפת רשימת המשתמשים" }, { status: 500 });

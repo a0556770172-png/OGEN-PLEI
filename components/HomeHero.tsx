@@ -1,5 +1,5 @@
 "use client";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { Sparkles, ShieldCheck, Rocket, Gift, Download, Heart, Package, Users, Eye, Star, Lightbulb } from "lucide-react";
 import Link from "next/link";
 import CountUp from "./CountUp";

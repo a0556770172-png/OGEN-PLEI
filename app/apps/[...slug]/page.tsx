@@ -3,12 +3,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { notFound, redirect, permanentRedirect } from "next/navigation";
-import { getAppByKey, getIconUrl } from "@/lib/apps-data";
+import { cookies } from "next/headers";
+import dynamicImport from "next/dynamic";
+import { getAppByKey, getApprovedAppByKeyCached, getIconUrl } from "@/lib/apps-data";
+import { memo } from "@/lib/memo";
 import { assignSlug } from "@/lib/appSlug";
 import { appPath } from "@/lib/appPath";
 import { isApk } from "@/lib/appKind";
 import { SITE_URL } from "@/lib/siteUrl";
-import AppUploadForm from "@/components/AppUploadForm";
 import ScreenshotsButton from "@/components/ScreenshotsButton";
 import { getCategoriesServer } from "@/lib/categories";
 import { formatFileSize } from "@/lib/format";
@@ -56,7 +58,19 @@ function parseSlugParam(segments: string[]): { key: string; isUpdate: boolean } 
   return { key: parts.join("/"), isUpdate };
 }
 
-const loadApp = cache(getAppByKey);
+// טופס ההעלאה (900 שורות + אנימציות) נחוץ רק בעמוד "עדכן את האפליקציה" - נטען בנפרד, ולא
+// כחלק מה-JavaScript של כל צפייה בעמוד אפליקציה.
+const AppUploadForm = dynamicImport(() => import("@/components/AppUploadForm"));
+
+// אורח - מהמטמון הקצר המשותף; מחובר - שליפה טרייה (ראו getApprovedAppByKeyCached).
+const loadApp = cache(async (key: string) => {
+  const guest = !cookies().getAll().some((c) => c.name.startsWith("sb-ogenplay-auth-token"));
+  if (guest) {
+    const cached = await getApprovedAppByKeyCached(key);
+    if (cached) return { ...cached };
+  }
+  return getAppByKey(key);
+});
 
 export async function generateMetadata({ params }: { params: { slug: string[] } }): Promise<Metadata> {
   const { key, isUpdate } = parseSlugParam(params.slug);
@@ -104,12 +118,15 @@ export default async function AppDetailPage({ params }: { params: { slug: string
     getCategoriesServer(),
     getCurrentProfile(),
     // דיווחים מאושרים בלבד - שקיפות למשתמשים על בעיות שצוות הפיקוח אישר שהן אמיתיות.
-    admin
-      .from("app_reports")
-      .select("id, reason, reviewed_at")
-      .eq("app_id", app.id)
-      .eq("status", "approved")
-      .order("reviewed_at", { ascending: false })
+    // ציבורי וזהה לכל הגולשים - נשמר כמה שניות במקום שאילתה בכל צפייה
+    memo(`app-reports:${app.id}`, 15_000, async () =>
+      admin
+        .from("app_reports")
+        .select("id, reason, reviewed_at")
+        .eq("app_id", app.id)
+        .eq("status", "approved")
+        .order("reviewed_at", { ascending: false })
+    )
   ]);
   // צוות (מנהל/פיקוח) - וגם הבעלים עצמו - יכולים לערוך את פוסט הפרסום ישירות מכאן.
   const canEditPost = !!profile && (isStaff(profile) || isAppHolder(app, user?.id));

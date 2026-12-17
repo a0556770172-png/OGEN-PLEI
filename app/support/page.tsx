@@ -1,7 +1,7 @@
 "use client";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import {
   MessageCircle, Plus, Send, Loader2, AlertCircle,
   Quote, Reply, Copy, Pencil, Trash2, Bold, Check, X, Paperclip

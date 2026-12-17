@@ -3,9 +3,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { LayoutDashboard, LogOut, Menu, X, ShieldCheck, User } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { getBrowserSupabase } from "@/lib/supabase/lazy";
 import type { Profile } from "@/types/database";
 import ThemeToggle from "@/components/ThemeToggle";
 import LanguageToggle from "@/components/LanguageToggle";
@@ -33,7 +33,6 @@ async function getAvatarUrlCached(key: string): Promise<string | null> {
 }
 
 export default function Navbar() {
-  const supabase = createClient();
   const router = useRouter();
   const pathname = usePathname();
   // כניסה מעמוד מסוים (למשל אפליקציה) מחזירה בדיוק אליו אחרי ההתחברות. לא מחזירים לדפי התחברות/הרשמה עצמם.
@@ -82,7 +81,9 @@ export default function Navbar() {
   }, [pathname, profile?.id]);
 
   async function logout() {
+    const supabase = await getBrowserSupabase();
     await supabase.auth.signOut();
+    refreshMe();
     router.push("/");
     router.refresh();
   }

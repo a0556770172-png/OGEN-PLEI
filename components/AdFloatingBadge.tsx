@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 
 // באדג' צף קבוע (פינה ימנית-תחתונה, מול העוזר/הודעות שיושבים משמאל) שמפרסם את הפרסומת
 // החיצונית לכולם, כל הזמן, בלי שום הגבלה - להבדיל מפרסומת הביניים בהורדה (ראו DownloadButton).

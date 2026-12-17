@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m as motion } from "framer-motion";
 import { Play, X } from "lucide-react";
 
 // הודעון קטן וחד-פעמי על הסרטון החדש בפורום. לשינוי (סרטון חדש שיוצג שוב לכולם) - להעלות את המספר במפתח.

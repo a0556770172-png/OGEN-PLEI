@@ -1,5 +1,5 @@
 "use client";
-import { createClient } from "@/lib/supabase/client";
+import { getBrowserSupabase, hasAuthCookie } from "@/lib/supabase/lazy";
 import type { Profile } from "@/types/database";
 
 // מצב המשתמש המחובר בצד הלקוח, משותף לכל הקומפוננטות בעמוד (תפריט, שערי חוקים, עוזר חכם,
@@ -25,13 +25,15 @@ function notify() {
   });
 }
 
+// שינויי התחברות מגיעים כאירוע "ogen-auth" (משודר מ-lib/supabase/client.ts בכל עמוד שמשתמש
+// בספרייה) - בלי לטעון אותה כאן רק כדי להאזין.
 function hookAuth() {
   if (authHooked || typeof window === "undefined") return;
   authHooked = true;
-  createClient().auth.onAuthStateChange((event, session) => {
-    const id = session?.user?.id ?? null;
+  window.addEventListener("ogen-auth", (e) => {
+    const { event, id } = ((e as CustomEvent).detail ?? {}) as { event?: string; id?: string | null };
     // התחברות מחדש של אותו משתמש (למשל בחזרה ללשונית) לא מצדיקה שליפה מחדש
-    if (event === "SIGNED_OUT" || event === "USER_UPDATED" || id !== (cached?.user?.id ?? null)) {
+    if (event === "SIGNED_OUT" || event === "USER_UPDATED" || (id ?? null) !== (cached?.user?.id ?? null)) {
       cached = null;
       notify();
     }
@@ -41,9 +43,15 @@ function hookAuth() {
 export function getMe(force = false): Promise<Me> {
   hookAuth();
   if (!force && cached && Date.now() - cached.at < TTL_MS) return Promise.resolve(cached);
+  // אורח: אין עוגיית התחברות - תשובה מיידית בלי לטעון את הספרייה ובלי בקשת רשת. לא נשמר
+  // במטמון, כדי שהתחברות בלשונית הזו תתגלה מיד בקריאה הבאה.
+  if (!hasAuthCookie()) {
+    cached = null;
+    return Promise.resolve({ user: null, profile: null });
+  }
   if (inflight) return inflight;
   inflight = (async () => {
-    const supabase = createClient();
+    const supabase = await getBrowserSupabase();
     const { data: { session } } = await supabase.auth.getSession();
     const u = session?.user ?? null;
     let profile: Profile | null = null;

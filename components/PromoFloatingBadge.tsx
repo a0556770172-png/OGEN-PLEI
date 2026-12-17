@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 
 // באנר פרסום קטן ועגול (באותו עיצוב של באדג' "חדר בריחה" הישן, ראו AdFloatingBadge),
 // שמוביל לאתר חיצוני בלשונית חדשה. מוצג לכולם עד תאריך התפוגה ונעלם לבד אחריו

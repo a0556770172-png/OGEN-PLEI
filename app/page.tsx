@@ -3,8 +3,7 @@ import AppGrid from "@/components/AppGrid";
 import UpdatesPopup from "@/components/UpdatesPopup";
 import ReferralHomeBanner from "@/components/ReferralHomeBanner";
 import ForumMoveTour from "@/components/ForumMoveTour";
-import { getApprovedAppsLite, getIconUrl, slimForCard } from "@/lib/apps-data";
-import { isApk } from "@/lib/appKind";
+import { getHomeCards } from "@/lib/apps-data";
 import { getCategoriesServer } from "@/lib/categories";
 import { getUsersStats } from "@/lib/users-data";
 import { getTotalSiteVisits } from "@/lib/site-stats";
@@ -19,8 +18,8 @@ export const dynamic = "force-dynamic";
 const INITIAL_CARDS = 60;
 
 export default async function HomePage() {
-  const [apps, categories, usersStats, totalVisits, siteSettings, { user, profile }] = await Promise.all([
-    getApprovedAppsLite(),
+  const [home, categories, usersStats, totalVisits, siteSettings, { user, profile }] = await Promise.all([
+    getHomeCards(),
     getCategoriesServer(),
     getUsersStats(),
     getTotalSiteVisits(),
@@ -29,12 +28,7 @@ export default async function HomePage() {
     // ולחלונית הכניסה). לא תלוי באף אחת מהשאילתות האחרות כאן, אז נכנס לאותה אצווה מקבילה.
     getCurrentProfile()
   ]);
-  const withIcons = await Promise.all(
-    apps.map(async (app) => ({ app: slimForCard(app), iconUrl: await getIconUrl(app.icon_key) }))
-  );
-
-  const apkCount = apps.filter((a) => isApk(a)).length;
-  const totalDownloads = apps.reduce((sum, app) => sum + (app.downloads_count ?? 0), 0);
+  const { cards, total, apkCount, totalDownloads } = home;
 
   const updates = user ? [...(await getUserAppUpdates(user.id)).values()] : [];
   const updateAppIds = updates.map((u) => u.appId);
@@ -47,13 +41,13 @@ export default async function HomePage() {
       <ReferralHomeBanner />
       <ForumMoveTour />
       <HomeHero
-        total={apps.length}
+        total={total}
         totalDownloads={totalDownloads}
         totalUsers={usersStats.totalUsers}
         totalVisits={totalVisits}
         forumButtonVisible={siteSettings.forum_button_visible}
       />
-      <AppGrid items={withIcons.slice(0, INITIAL_CARDS)} totalCount={apps.length} totals={{ apps: apkCount, software: apps.length - apkCount }} categories={categories} updateAppIds={updateAppIds} viewerIsStaff={viewerIsStaff} loggedIn={!!user} />
+      <AppGrid items={cards.slice(0, INITIAL_CARDS)} totalCount={total} totals={{ apps: apkCount, software: total - apkCount }} categories={categories} updateAppIds={updateAppIds} viewerIsStaff={viewerIsStaff} loggedIn={!!user} />
     </div>
   );
 }

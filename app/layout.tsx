@@ -18,6 +18,7 @@ import SiteTranslator from "@/components/SiteTranslator";
 import StaffRecruitBadge from "@/components/StaffRecruitBadge";
 import PromoFloatingBadge from "@/components/PromoFloatingBadge";
 import NavigationProgress from "@/components/NavigationProgress";
+import MotionProvider from "@/components/MotionProvider";
 
 const heebo = Heebo({ subsets: ["hebrew", "latin"], weight: ["300","400","500","700","900"], variable: "--font-heebo" });
 
@@ -123,6 +124,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className={`${heebo.variable} font-sans bg-bg text-gray-100 min-h-screen antialiased relative`}>
+        <MotionProvider>
         {/* useSearchParams בתוך הרכיב דורש גבול Suspense (אחרת עמודים סטטיים נכשלים בבנייה) */}
         <Suspense fallback={null}>
           <NavigationProgress />
@@ -156,6 +158,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </nav>
           כל הזכויות שמורות © עוגן פליי {new Date().getFullYear()}
         </footer>
+        </MotionProvider>
       </body>
     </html>
   );

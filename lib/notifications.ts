@@ -1,4 +1,5 @@
 import { createAdminSupabase } from "./supabase/admin";
+import { fetchAll } from "@/lib/fetchAll";
 import { sendPushToUser } from "./push";
 import { appDeveloperLabel, holdersOf } from "./partners";
 
@@ -79,12 +80,16 @@ export async function notifyForApprovedApp(appId: string): Promise<void> {
   const [conditionResults, followers] = await Promise.all([
     Promise.all(
       conditions.map((c) =>
-        admin.from("notification_subscriptions").select("user_id").eq("type", c.type).eq("target_id", c.target)
+        fetchAll<{ user_id: string }>((from, to) =>
+          admin.from("notification_subscriptions").select("user_id").eq("type", c.type).eq("target_id", c.target).order("id").range(from, to)
+        )
       )
     ),
     // עוקבים חברתיים של המפתח (user_follows) - מקבלים התראה על אפליקציה חדשה שלו (לא על עדכון).
     !isUpdate
-      ? admin.from("user_follows").select("follower_id").in("following_id", holderIds)
+      ? fetchAll<{ follower_id: string }>((from, to) =>
+          admin.from("user_follows").select("follower_id").in("following_id", holderIds).order("follower_id").order("following_id").range(from, to)
+        )
       : Promise.resolve({ data: null })
   ]);
   const userIds: string[] = [];
@@ -166,11 +171,9 @@ export async function notifyForForumReply(replyId: string): Promise<void> {
   const { data: root } = await admin.from("forum_posts").select("id, title, body").eq("id", reply.parent_id).maybeSingle();
   if (!root) return;
 
-  const { data: subs } = await admin
-    .from("notification_subscriptions")
-    .select("user_id")
-    .eq("type", "forum_thread")
-    .eq("target_id", reply.parent_id);
+  const { data: subs } = await fetchAll<{ user_id: string }>((from, to) =>
+    admin.from("notification_subscriptions").select("user_id").eq("type", "forum_thread").eq("target_id", reply.parent_id).order("id").range(from, to)
+  );
   // מי שהתגובה עונה לו ישירות מקבל התראה ייעודית ("ענה לך"), ולא עוד אחת כעוקב של הדיון
   let directTarget: string | null = null;
   if ((reply as any).reply_to_id) {
@@ -256,7 +259,9 @@ export async function notifyStaffInApp(
 // נקרא כשמתפרסמת בקשת קהילה חדשה.
 export async function notifyForCommunityRequest(requestId: string, title: string, byUserId: string): Promise<void> {
   const admin = createAdminSupabase();
-  const { data } = await admin.from("notification_subscriptions").select("user_id").eq("type", "community").eq("target_id", "");
+  const { data } = await fetchAll<{ user_id: string }>((from, to) =>
+    admin.from("notification_subscriptions").select("user_id").eq("type", "community").eq("target_id", "").order("id").range(from, to)
+  );
   const targets = [...new Set((data ?? []).map((r) => r.user_id))].filter((id) => id !== byUserId);
   if (targets.length === 0) return;
   await deliver(targets, {

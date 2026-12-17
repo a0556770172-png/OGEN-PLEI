@@ -87,7 +87,7 @@ function AppCard({
         <div className="flex items-center gap-4">
           <div className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-surface2 ring-1 ring-border">
             {iconUrl ? (
-              <Image src={iconUrl} alt={app.name} fill sizes="64px" loading="lazy" className="object-cover" />
+              <Image src={iconUrl} alt={app.name} width={64} height={64} loading="lazy" className="h-full w-full object-cover" />
             ) : (
               <Package className="h-8 w-8 text-primary-light" />
             )}

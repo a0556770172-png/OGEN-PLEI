@@ -2,16 +2,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m as motion } from "framer-motion";
 import { Bot, X, Plus, MessageCircle, ArrowLeft, Sparkles } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 import BotChat, { isBotOpenerOff } from "./BotChat";
 import { getMe, onMeChange, cachedJson } from "@/lib/clientSession";
 
 // כפתור צף יחיד (פינה שמאלית-תחתונה) שמאחד את העוזר (AI) ואת ההודעות בין משתמשים.
 // לחיצה פותחת חלונית: העוזר בפנים, וכפתור מעבר להודעות הרגילות + מעבר לעמוד המלא.
 export default function BotWidget() {
-  const supabase = createClient();
   const pathname = usePathname();
   const [loggedIn, setLoggedIn] = useState(false);
   const [widgetVisible, setWidgetVisible] = useState(false);

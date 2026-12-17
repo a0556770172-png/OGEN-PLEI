@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m as motion } from "framer-motion";
 import { Bell, X, ArrowLeft } from "lucide-react";
 import { getMe, cachedJson } from "@/lib/clientSession";
 

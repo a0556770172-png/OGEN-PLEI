@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Download, Loader2, Lock, Share2, Check, AlertTriangle } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { getMe } from "@/lib/clientSession";
 import type { AppStatus } from "@/types/database";
 
 function ShareButton({ appId, slug }: { appId: string; slug?: string | null }) {
@@ -50,7 +50,6 @@ export default function DownloadButton({
   extra?: React.ReactNode;
 }) {
   const router = useRouter();
-  const supabase = createClient();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [count, setCount] = useState(downloadsCount);
@@ -81,7 +80,8 @@ export default function DownloadButton({
 
   async function handleDownload() {
     setError("");
-    const { data: { user } } = await supabase.auth.getUser();
+    // מצב ההתחברות המשותף (בלי בקשה לשרת האימות); ההרשאה עצמה נבדקת ממילא בשרת בהורדה.
+    const { user } = await getMe();
     if (!user) {
       router.push(`/login?redirect=/apps/${appId}`);
       return;

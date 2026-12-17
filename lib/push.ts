@@ -1,4 +1,5 @@
 import webpush from "web-push";
+import { fetchAll } from "@/lib/fetchAll";
 import { createAdminSupabase } from "./supabase/admin";
 
 let configured = false;
@@ -66,8 +67,10 @@ export async function notifyAllUsers(payload: PushPayload): Promise<void> {
   ensureConfigured();
   if (!configured) return;
   const admin = createAdminSupabase();
-  const { data: users } = await admin.from("profiles").select("id").eq("banned", false);
-  if (!users) return;
+  // כל המשתמשים - לא רק 1000 הראשונים (תקרת השורות של PostgREST)
+  const { data: users } = await fetchAll<{ id: string }>((from, to) =>
+    admin.from("profiles").select("id").eq("banned", false).order("id").range(from, to)
+  );
   // בבאצ'ים כדי לא להציף את שרת ה-Push בבת אחת אם יש הרבה משתמשים.
   const BATCH_SIZE = 25;
   for (let i = 0; i < users.length; i += BATCH_SIZE) {

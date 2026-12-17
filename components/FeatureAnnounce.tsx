@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { cachedJson } from "@/lib/clientSession";
 import Link from "next/link";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m as motion } from "framer-motion";
 import { Star, X, ArrowLeft, PartyPopper, Bot, Gift, BellRing, Users } from "lucide-react";
 
 // הודעה חד-פעמית על פיצ'רים חדשים. לשינוי (הודעה חדשה שתוצג שוב לכולם) - להעלות את המספר במפתח.

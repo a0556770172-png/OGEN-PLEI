@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { fetchAll } from "@/lib/fetchAll";
 import { requireProfile } from "@/lib/auth-helpers";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { getAvatarUrl } from "@/lib/avatar";
@@ -22,11 +23,16 @@ export async function GET(_request: Request, { params }: { params: { id: string 
   const otherId = thread.user_a === user.id ? thread.user_b : thread.user_a;
   const [{ data: other }, { data: messages }] = await Promise.all([
     admin.from("profiles").select("id, username, role, avatar_key").eq("id", otherId).single(),
-    admin
-      .from("dm_messages")
-      .select("id, sender_id, body, created_at, edited_at, deleted_at")
-      .eq("thread_id", params.id)
-      .order("created_at", { ascending: true })
+    // שיחה ארוכה (מעל 1000 הודעות) - בלי דפדוף ההודעות *החדשות* ביותר היו נחתכות (המיון מהישן לחדש)
+    fetchAll<{ id: string; sender_id: string; body: string; created_at: string; edited_at: string | null; deleted_at: string | null }>((from, to) =>
+      admin
+        .from("dm_messages")
+        .select("id, sender_id, body, created_at, edited_at, deleted_at")
+        .eq("thread_id", params.id)
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to)
+    )
   ]);
 
   // הודעה שנמחקה: הטקסט לא נשלח בכלל לדפדפן של אף אחד מהצדדים (הוא נשמר ב-DB רק לצפיית הפיקוח)

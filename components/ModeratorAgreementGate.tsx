@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { ShieldAlert, ScrollText } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/types/database";
 import { getMe, onMeChange, refreshMe, cachedJson, invalidateJson } from "@/lib/clientSession";
 
@@ -12,7 +11,6 @@ import { getMe, onMeChange, refreshMe, cachedJson, invalidateJson } from "@/lib/
 // גם אם יש לו איזשהו is_moderator ישן - התפקיד שלו כבר עליון.
 export default function ModeratorAgreementGate() {
   const pathname = usePathname();
-  const supabase = createClient();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [checked, setChecked] = useState(false);
   const [readToEnd, setReadToEnd] = useState(false);

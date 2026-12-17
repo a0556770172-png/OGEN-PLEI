@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { ArrowLeft } from "lucide-react";
 import AdImage from "./AdImage";
 import type { AdAnimation } from "@/lib/adAnimation";

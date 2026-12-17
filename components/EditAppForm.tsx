@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { Save, UploadCloud, Loader2, AlertCircle, CheckCircle2, Image as ImageIcon, FileArchive, ShieldCheck, LogOut } from "lucide-react";
 import RichTextEditor from "@/components/RichTextEditor";
 import StatusBadge from "@/components/StatusBadge";

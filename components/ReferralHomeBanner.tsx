@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m as motion } from "framer-motion";
 import { Gift, Sparkles, X, ArrowLeft } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { getMe } from "@/lib/clientSession";
 import { REFERRAL } from "@/lib/constants";
 
 const DISMISS_KEY = "ogen-referral-banner-v1";
@@ -24,9 +24,8 @@ export default function ReferralHomeBanner() {
     }
     if (dismissed) return;
     setVisible(true);
-    createClient()
-      .auth.getUser()
-      .then(({ data }) => setLoggedIn(!!data.user))
+    getMe()
+      .then(({ user }) => setLoggedIn(!!user))
       .catch(() => {});
   }, []);
 

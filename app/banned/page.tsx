@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { ShieldAlert, Send, Loader2, AlertCircle, CheckCircle2, Clock, LogOut } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 

@@ -1,4 +1,5 @@
 import { createAdminSupabase } from "./supabase/admin";
+import { fetchAll } from "@/lib/fetchAll";
 import { getAvatarUrl } from "./avatar";
 import { memo } from "./memo";
 import { forumSnippet } from "./forumText";
@@ -268,8 +269,9 @@ export async function getForumModerationFeed(limit = 150): Promise<ForumPost[]> 
 export async function getForumStats(): Promise<{ threads: number; posters: number }> {
   return memo("forum-stats", 30_000, async () => {
     const admin = createAdminSupabase();
-    const { data } = await admin.from("forum_posts").select("user_id, parent_id").eq("hidden", false);
-    const rows = data ?? [];
+    const { data: rows } = await fetchAll<{ user_id: string; parent_id: string | null }>((from, to) =>
+      admin.from("forum_posts").select("user_id, parent_id").eq("hidden", false).order("id").range(from, to)
+    );
     return {
       threads: rows.filter((r) => !r.parent_id).length,
       posters: new Set(rows.map((r) => r.user_id)).size

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m as motion } from "framer-motion";
 import { MessagesSquare, X } from "lucide-react";
 
 // הודעה + סיור חד-פעמי (לכל דפדפן): השרשור המרכזי במתמחים טופ ננעל, והדיון עבר לפורום שלנו.

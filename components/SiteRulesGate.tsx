@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { ShieldAlert, ScrollText } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { getBrowserSupabase } from "@/lib/supabase/lazy";
 import SiteRulesContent from "./SiteRulesContent";
 import { getMe, onMeChange, refreshMe, cachedJson, invalidateJson } from "@/lib/clientSession";
 import type { Profile } from "@/types/database";
@@ -17,7 +17,6 @@ let rulesCache: { at: number; data: { site_rules_html: string | null; site_rules
 
 export default function SiteRulesGate() {
   const pathname = usePathname();
-  const supabase = createClient();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [rulesHtml, setRulesHtml] = useState<string | null>(null);
   const [rulesVersion, setRulesVersion] = useState(1);
@@ -37,6 +36,7 @@ export default function SiteRulesGate() {
       setProfile(p);
       let settings = rulesCache && Date.now() - rulesCache.at < 300_000 ? rulesCache.data : null;
       if (!settings) {
+        const supabase = await getBrowserSupabase();
         const { data } = await supabase
           .from("site_settings")
           .select("site_rules_html, site_rules_version, site_rules_update_note")

@@ -46,11 +46,19 @@ async function loadSiteReviews(opts: { includeHidden?: boolean } = {}): Promise<
   // ספירת לייקים לכל ביקורת
   const likeCounts = new Map<string, number>();
   if (rows.length) {
-    const { data: likes } = await admin
-      .from("site_review_likes")
-      .select("review_id")
-      .in("review_id", rows.map((r) => r.id));
-    for (const l of likes ?? []) likeCounts.set(l.review_id, (likeCounts.get(l.review_id) ?? 0) + 1);
+    // בדפים של 1000 - PostgREST מחזיר עד 1000 שורות לשאילתה, ומעבר לזה לייקים פשוט לא נספרו
+    const ids = rows.map((r) => r.id);
+    for (let from = 0; ; from += 1000) {
+      const { data: likes } = await admin
+        .from("site_review_likes")
+        .select("review_id")
+        .in("review_id", ids)
+        .order("review_id")
+        .order("user_id")
+        .range(from, from + 999);
+      for (const l of likes ?? []) likeCounts.set(l.review_id, (likeCounts.get(l.review_id) ?? 0) + 1);
+      if (!likes || likes.length < 1000) break;
+    }
   }
   const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
   let sum = 0;

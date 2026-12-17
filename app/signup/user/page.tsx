@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { UserRound, Mail, Lock, AtSign, AlertCircle, MailCheck, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { readRefCode } from "@/lib/referralClient";

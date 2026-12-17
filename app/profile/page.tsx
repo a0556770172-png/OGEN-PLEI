@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { fetchAll } from "@/lib/fetchAll";
 import { getCurrentProfile } from "@/lib/profile";
 import BusinessPanel from "@/components/BusinessPanel";
 import ProMaxBuyBox from "@/components/ProMaxBuyBox";
@@ -60,10 +61,14 @@ export default async function ProfilePage() {
     // בנפרד (אותו משתמש שהוריד כמה פעמים, או גרסאות שונות, נספר כל פעם מחדש שם). נספר
     // ב-JS ולא ב-SQL כי בהיקף האתר הזה זה זול, ולא דורש migration/RPC ייעודי רק בשביל זה.
     if (apps.length > 0) {
-      const { data: events } = await supabase
-        .from("download_events")
-        .select("app_id, user_id")
-        .in("app_id", apps.map((a) => a.id));
+      const { data: events } = await fetchAll<{ app_id: string; user_id: string }>((from, to) =>
+        supabase
+          .from("download_events")
+          .select("app_id, user_id")
+          .in("app_id", apps.map((a) => a.id))
+          .order("id")
+          .range(from, to)
+      );
       const seen = new Map<string, Set<string>>();
       for (const ev of events ?? []) {
         if (!seen.has(ev.app_id)) seen.set(ev.app_id, new Set());

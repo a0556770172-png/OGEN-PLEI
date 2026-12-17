@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
+import { m as motion, AnimatePresence } from "framer-motion";
 import { Users, Plus, Loader2, ExternalLink, HandHelping, X, Check, Trash2, RotateCcw, UploadCloud, Send, AlertCircle, Link2 } from "lucide-react";
 import type { Category, CommunityRequest } from "@/types/database";
 import CommunityComments from "./CommunityComments";

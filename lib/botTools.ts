@@ -1,4 +1,5 @@
 import { createAdminSupabase } from "./supabase/admin";
+import { fetchAll } from "@/lib/fetchAll";
 import { getIconUrl } from "./apps-data";
 import { getCategoriesServer } from "./categories";
 import { getUserAppUpdates } from "./updates";
@@ -845,7 +846,9 @@ export async function executeTool(name: string, rawArgs: any, ctx: ToolContext):
         admin.from("apps").select("id", { count: "exact", head: true }).eq("status", "approved"),
         admin.from("profiles").select("id", { count: "exact", head: true })
       ]);
-      const { data: dl } = await admin.from("apps").select("downloads_count").eq("status", "approved");
+      const { data: dl } = await fetchAll<{ downloads_count: number | null }>((from, to) =>
+        admin.from("apps").select("downloads_count").eq("status", "approved").order("id").range(from, to)
+      );
       const downloads = (dl ?? []).reduce((s: number, a: any) => s + (a.downloads_count ?? 0), 0);
       return { result: { approved_apps: apps ?? 0, users: users ?? 0, total_downloads: downloads }, summary: "get_site_stats" };
     }
@@ -858,7 +861,9 @@ export async function executeTool(name: string, rawArgs: any, ctx: ToolContext):
       ilLocal.setHours(0, 0, 0, 0);
       const since = new Date(ilLocal.getTime() + offsetMs).toISOString();
 
-      const { data: events } = await admin.from("download_events").select("app_id").gte("created_at", since);
+      const { data: events } = await fetchAll<{ app_id: string }>((from, to) =>
+        admin.from("download_events").select("app_id").gte("created_at", since).order("id").range(from, to)
+      );
       const rows = events ?? [];
       const byApp = new Map<string, number>();
       for (const r of rows) byApp.set((r as any).app_id, (byApp.get((r as any).app_id) ?? 0) + 1);

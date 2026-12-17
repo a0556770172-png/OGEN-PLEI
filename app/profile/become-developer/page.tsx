@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { ShieldAlert, CheckCircle2, AlertCircle } from "lucide-react";
 import { DEVELOPER_TERMS } from "@/lib/constants";
 

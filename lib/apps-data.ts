@@ -4,6 +4,7 @@ import { publicAssetUrl } from "./r2";
 import type { AppRow } from "@/types/database";
 import { isUuid } from "./appPath";
 import { memo } from "./memo";
+import { isApk } from "./appKind";
 
 // PostgREST מחזיר לכל היותר 1000 שורות לשאילתה אחת (גם בלי limit בקוד) - ולכן ברגע שהיו באתר
 // יותר מ-1000 אפליקציות, עמוד הבית הציג רק 1000. דפדוף עם range() עד עמוד לא מלא מחזיר את כולן.
@@ -101,6 +102,22 @@ export async function getApprovedAppsLite(): Promise<AppRow[]> {
   });
 }
 
+// כרטיסי עמוד הבית המוכנים (מצומצמים + כתובת אייקון) וסיכומים - משותפים לכל הגולשים ול-api/apps/rest,
+// כדי שלא נבנה מחדש מערך של אלפי כרטיסים בכל צפייה בעמוד הבית.
+export type HomeCard = { app: AppRow; iconUrl: string | null };
+export async function getHomeCards(): Promise<{ cards: HomeCard[]; total: number; apkCount: number; totalDownloads: number }> {
+  return memo("apps:home-cards", 20_000, async () => {
+    const apps = await getApprovedAppsLite();
+    const cards = apps.map((app) => ({ app: slimForCard(app), iconUrl: iconUrlSync(app.icon_key) }));
+    return {
+      cards,
+      total: apps.length,
+      apkCount: apps.filter((a) => isApk(a)).length,
+      totalDownloads: apps.reduce((sum, a) => sum + (a.downloads_count ?? 0), 0)
+    };
+  });
+}
+
 const APP_FULL_SELECT = "*, developer:profiles!apps_developer_id_fkey(username, points, is_pro), partner:profiles!apps_partner_id_fkey(username)";
 const APP_FULL_SELECT_LEGACY = "*, developer:profiles!apps_developer_id_fkey(username, points, is_pro)";
 
@@ -121,6 +138,30 @@ export async function getAppByKey(key: string): Promise<AppRow | null> {
   if (!error) return (data as unknown as AppRow) ?? null;
   const { data: legacy } = await supabase.from("apps").select(APP_FULL_SELECT_LEGACY).eq("slug", key.toLowerCase()).maybeSingle();
   return (legacy as unknown as AppRow) ?? null;
+}
+
+// עמוד אפליקציה לאורח (בלי עוגיית התחברות): אפליקציה מאושרת זהה לכל האורחים, ולכן נשלפת פעם
+// אחת לכמה שניות ולא בכל צפייה. משתמש מחובר (בעלים/צוות שרואים מיד את מה שערכו) תמיד מקבל
+// שליפה טרייה דרך getAppByKey. מחזיר null אם האפליקציה לא מאושרת - ואז נופלים לשליפה הרגילה.
+export async function getApprovedAppByKeyCached(key: string): Promise<AppRow | null> {
+  const k = isUuid(key) ? key : key.toLowerCase();
+  return memo(`app-page:${k}`, 10_000, async () => {
+    const admin = createAdminSupabase();
+    const col = isUuid(k) ? "id" : "slug";
+    const { data, error } = await admin.from("apps").select(APP_FULL_SELECT).eq(col, k).eq("status", "approved").maybeSingle();
+    if (!error) return (data as unknown as AppRow) ?? null;
+    const { data: legacy } = await admin.from("apps").select(APP_FULL_SELECT_LEGACY).eq(col, k).eq("status", "approved").maybeSingle();
+    return (legacy as unknown as AppRow) ?? null;
+  });
+}
+
+function iconUrlSync(iconKey: string | null): string | null {
+  if (!iconKey) return null;
+  try {
+    return publicAssetUrl(iconKey);
+  } catch {
+    return null;
+  }
 }
 
 export async function getIconUrl(iconKey: string | null): Promise<string | null> {

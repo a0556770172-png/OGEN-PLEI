@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Star, MessageSquare, Loader2, Trash2, Reply, BadgeCheck } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { getMe } from "@/lib/clientSession";
 
 interface ReviewItem {
   id: string;
@@ -65,10 +65,7 @@ export default function AppReviews({ appId, viewerIsStaff = false }: { appId: st
 
   useEffect(() => {
     load();
-    createClient().auth.getUser().then(({ data }) => {
-      const uid = data.user?.id ?? null;
-      setUserId(uid);
-    });
+    getMe().then(({ user }) => setUserId(user?.id ?? null)).catch(() => {});
   }, [appId]);
 
   useEffect(() => {
