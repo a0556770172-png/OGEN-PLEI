@@ -31,6 +31,19 @@ export async function POST(request: Request) {
   if (typeof payload.verification_token !== "string" || !tokenMatches(payload.verification_token, expected)) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
+  // ל-Ko-fi יש כתובת webhook אחת. תשלום עם קוד של עוגנסקופ (SCOPE-XXXX-XXXX) מועבר לשם כמו שהוא.
+  if (/SCOPE-[A-Z2-9]{4}-[A-Z2-9]{4}/i.test(String(payload.message || ""))) {
+    try {
+      const r = await fetch("https://ogenscoop.com/webhook/kofi", {
+        method: "POST",
+        body: new URLSearchParams({ data: JSON.stringify(payload) }),
+        signal: AbortSignal.timeout(15000)
+      });
+      return NextResponse.json({ ok: r.ok, forwarded: "ogenscoop" }, { status: r.ok ? 200 : 502 });
+    } catch {
+      return NextResponse.json({ error: "forward failed" }, { status: 502 });
+    }
+  }
   // Ko-fi מסמן תרומה חד-פעמית כ-"Tip" (בדף ההגדרות של ה-webhook). "Donation" נתמך לגיבוי.
   if (payload.type !== "Tip" && payload.type !== "Donation") return NextResponse.json({ ok: true, ignored: true });
 
