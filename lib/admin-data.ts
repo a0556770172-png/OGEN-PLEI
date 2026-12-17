@@ -32,6 +32,7 @@ export async function getAllAppsForAdmin(): Promise<AppRow[]> {
       .from("apps")
       .select(`${ADMIN_APP_COLUMNS}, developer:profiles!apps_developer_id_fkey(username, email, is_pro_max), partner:profiles!apps_partner_id_fkey(username)`)
       .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
       .range(from, from + PAGE_SIZE - 1);
     if (!data || data.length === 0) break;
     all.push(...(data as unknown as AppRow[]).map((row) => ({ ...row, description_html: "" })));
@@ -58,6 +59,7 @@ export async function getAllProfiles(): Promise<Profile[]> {
       .from("profiles")
       .select("*")
       .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
       .range(from, from + PAGE_SIZE - 1);
     if (!data || data.length === 0) break;
     all.push(...(data as Profile[]));

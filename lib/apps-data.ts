@@ -5,31 +5,57 @@ import type { AppRow } from "@/types/database";
 import { isUuid } from "./appPath";
 import { memo } from "./memo";
 
+// PostgREST מחזיר לכל היותר 1000 שורות לשאילתה אחת (גם בלי limit בקוד) - ולכן ברגע שהיו באתר
+// יותר מ-1000 אפליקציות, עמוד הבית הציג רק 1000. דפדוף עם range() עד עמוד לא מלא מחזיר את כולן.
+// המיון חייב להסתיים בעמודה ייחודית (id), אחרת שורות עם ערכים זהים עלולות לדלג/להיכפל בין העמודים.
+const PAGE = 1000;
+async function fetchAllPages<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>
+): Promise<{ data: T[]; error: unknown }> {
+  const all: T[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await page(from, from + PAGE - 1);
+    if (error) return { data: all, error };
+    const rows = (data ?? []) as T[];
+    all.push(...rows);
+    if (rows.length < PAGE) break;
+  }
+  return { data: all, error: null };
+}
+
 export async function getApprovedApps(): Promise<AppRow[]> {
   const supabase = createServerSupabase();
   // אפליקציות נעוצות ע"י מנהל (pinned) קודם - החדשה שבהן ראשונה - ואז השאר לפי מועד הפרסום
   // האחרון (published_at): אפליקציה שקיבלה גרסה חדשה מאושרת עולה למעלה כאילו היא חדשה.
-  const { data, error } = await supabase
-    .from("apps")
-    .select("*, developer:profiles!apps_developer_id_fkey(username), partner:profiles!apps_partner_id_fkey(username)")
-    .eq("status", "approved")
-    .order("pinned", { ascending: false })
-    .order("pinned_at", { ascending: false, nullsFirst: false })
-    .order("published_at", { ascending: false, nullsFirst: false })
-    .order("created_at", { ascending: false });
+  const { data, error } = await fetchAllPages<AppRow>((from, to) =>
+    supabase
+      .from("apps")
+      .select("*, developer:profiles!apps_developer_id_fkey(username), partner:profiles!apps_partner_id_fkey(username)")
+      .eq("status", "approved")
+      .order("pinned", { ascending: false })
+      .order("pinned_at", { ascending: false, nullsFirst: false })
+      .order("published_at", { ascending: false, nullsFirst: false })
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(from, to)
+  );
 
   // עמידות: אם עמודות הנעיצה עדיין לא קיימות (המיגרציה 0033 לא הורצה במסד) - המיון לעיל
   // נכשל. במקרה כזה נופלים חזרה למיון הרגיל לפי תאריך בלבד, כדי שהעמוד הראשי לא יישבר.
   if (error) {
-    const { data: fallback } = await supabase
-      .from("apps")
-      .select("*, developer:profiles!apps_developer_id_fkey(username)")
-      .eq("status", "approved")
-      .order("created_at", { ascending: false });
-    return (fallback as unknown as AppRow[]) ?? [];
+    const { data: fallback } = await fetchAllPages<AppRow>((from, to) =>
+      supabase
+        .from("apps")
+        .select("*, developer:profiles!apps_developer_id_fkey(username)")
+        .eq("status", "approved")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, to)
+    );
+    return fallback;
   }
 
-  return (data as unknown as AppRow[]) ?? [];
+  return data;
 }
 
 // מצמצם אפליקציה למה שכרטיס בעמוד הבית באמת צריך: בלי שדות ריקים/שקריים ובלי מה שנטען רק בפתיחת החלונית
@@ -57,17 +83,21 @@ const LITE_COLUMNS =
 export async function getApprovedAppsLite(): Promise<AppRow[]> {
   return memo("apps:approved-lite", 20_000, async () => {
     const supabase = createAdminSupabase();
-    const { data, error } = await supabase
-      .from("apps")
-      .select(`${LITE_COLUMNS}, developer:profiles!apps_developer_id_fkey(username), partner:profiles!apps_partner_id_fkey(username)`)
-      .eq("status", "approved")
-      .order("pinned", { ascending: false })
-      .order("pinned_at", { ascending: false, nullsFirst: false })
-      .order("published_at", { ascending: false, nullsFirst: false })
-      .order("created_at", { ascending: false });
+    const { data, error } = await fetchAllPages<AppRow>((from, to) =>
+      supabase
+        .from("apps")
+        .select(`${LITE_COLUMNS}, developer:profiles!apps_developer_id_fkey(username), partner:profiles!apps_partner_id_fkey(username)`)
+        .eq("status", "approved")
+        .order("pinned", { ascending: false })
+        .order("pinned_at", { ascending: false, nullsFirst: false })
+        .order("published_at", { ascending: false, nullsFirst: false })
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, to)
+    );
     // עמידות: אם עמודה חסרה (מיגרציה שעוד לא רצה) - חוזרים לשליפה המלאה הישנה
     if (error) return getApprovedApps();
-    return ((data ?? []) as unknown as AppRow[]).map((a) => ({ ...a, description_html: "" }));
+    return data.map((a) => ({ ...a, description_html: "" }));
   });
 }
 

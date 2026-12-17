@@ -1,8 +1,9 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Ban, ShieldCheck, Crown, Gem, Loader2, ShieldOff, UserCog, Trash2, Paperclip, Pencil, ThumbsUp, MessageSquare, Star, Clock, Search, KeyRound, Plus, Minus } from "lucide-react";
 import type { Profile } from "@/types/database";
+import { useShowMore } from "@/lib/useShowMore";
 
 const ROLE_LABEL: Record<string, string> = { user: "משתמש", developer: "מפתח", admin: "מנהל", moderator: "פיקוח" };
 
@@ -31,16 +32,19 @@ export default function UserManagementTable({ profiles, isAdmin = false }: { pro
   const [busyId, setBusyId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
 
+  // החיפוש רץ על טקסט מוכן מראש (במקום toLowerCase לכל משתמש בכל הקשה), ובעדיפות נמוכה
+  // (useDeferredValue) כך ששדה החיפוש עצמו נשאר מהיר גם עם אלפי משתמשים.
+  const deferredQuery = useDeferredValue(query);
+  const searchIndex = useMemo(
+    () => profiles.map((p) => `${p.username}\n${p.email ?? ""}\n${p.display_email ?? ""}`.toLowerCase()),
+    [profiles]
+  );
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     if (!q) return profiles;
-    return profiles.filter(
-      (p) =>
-        p.username.toLowerCase().includes(q) ||
-        (p.email ?? "").toLowerCase().includes(q) ||
-        (p.display_email ?? "").toLowerCase().includes(q)
-    );
-  }, [profiles, query]);
+    return profiles.filter((_, i) => searchIndex[i].includes(q));
+  }, [profiles, searchIndex, deferredQuery]);
+  const { visible, button: showMoreButton } = useShowMore(filtered, 100, deferredQuery);
 
   async function act(id: string, action: string, extra?: Record<string, unknown>) {
     setBusyId(id);
@@ -219,7 +223,7 @@ export default function UserManagementTable({ profiles, isAdmin = false }: { pro
                 <td colSpan={6} className="px-4 py-8 text-center text-sm text-gray-500">לא נמצאו משתמשים</td>
               </tr>
             )}
-            {filtered.map((p) => (
+            {visible.map((p) => (
             <tr key={p.id} className="border-b border-border/50 last:border-0 hover:bg-surface2/50">
               <td className="px-4 py-3">
                 <div className="font-bold text-white">{p.username}</div>
@@ -371,6 +375,7 @@ export default function UserManagementTable({ profiles, isAdmin = false }: { pro
           </tbody>
         </table>
       </div>
+      {showMoreButton}
     </div>
   );
 }

@@ -6,6 +6,19 @@ export const dynamic = "force-dynamic";
 
 const DAYS = 30;
 
+// PostgREST מחזיר עד 1000 שורות לשאילתה - בלי דפדוף, סה"כ ההורדות נספר רק מ-1000 אפליקציות
+// וגרף ההורדות/ההרשמות היומי נחתך ברגע שהיו יותר מ-1000 אירועים בחודש.
+async function fetchAll<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown }>): Promise<{ data: T[] }> {
+  const all: T[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data } = await page(from, from + 999);
+    const rows = (data ?? []) as T[];
+    all.push(...rows);
+    if (rows.length < 1000) break;
+  }
+  return { data: all };
+}
+
 function dateKey(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
@@ -37,10 +50,14 @@ export async function GET() {
     admin.from("site_stats").select("total_visits").eq("id", 1).maybeSingle(),
     admin.from("profiles").select("id", { count: "exact", head: true }),
     admin.from("apps").select("id", { count: "exact", head: true }).eq("status", "approved"),
-    admin.from("apps").select("downloads_count"),
+    fetchAll<{ downloads_count: number | null }>((from, to) => admin.from("apps").select("downloads_count").order("id").range(from, to)),
     admin.from("daily_site_visits").select("stat_date, visits").gte("stat_date", sinceKey).order("stat_date", { ascending: true }),
-    admin.from("download_events").select("created_at").gte("created_at", since.toISOString()),
-    admin.from("profiles").select("created_at").gte("created_at", since.toISOString()),
+    fetchAll<{ created_at: string }>((from, to) =>
+      admin.from("download_events").select("created_at").gte("created_at", since.toISOString()).order("created_at").order("id").range(from, to)
+    ),
+    fetchAll<{ created_at: string }>((from, to) =>
+      admin.from("profiles").select("created_at").gte("created_at", since.toISOString()).order("created_at").order("id").range(from, to)
+    ),
     admin.from("apps").select("id, name, downloads_count").eq("status", "approved").order("downloads_count", { ascending: false }).limit(10)
   ]);
 

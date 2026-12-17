@@ -121,6 +121,7 @@ export async function getPublicUsersList(): Promise<PublicUserSummary[]> {
       .select("id, username, role, is_moderator, is_pro, is_pro_max, avatar_key, points, created_at, last_seen_at")
       .order("points", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
       .range(from, to)
   );
 

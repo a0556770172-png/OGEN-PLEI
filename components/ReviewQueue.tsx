@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useShowMore } from "@/lib/useShowMore";
 import { useRouter } from "next/navigation";
 import { Download, Check, X, Archive, Trash2, Loader2, User, HardDrive, ShieldQuestion, CheckCircle2, XCircle, ImageOff, MessageSquarePlus, FolderInput, Search, Pin, PinOff, Smartphone, Monitor, Gem } from "lucide-react";
 import type { AppRow, Category } from "@/types/database";
@@ -157,14 +158,21 @@ export default function ReviewQueue({
     else alert("שגיאה בשליחת ההודעה");
   }
 
-  const trimmedQuery = query.trim().toLowerCase();
-  const filteredApps = trimmedQuery
-    ? apps.filter(
-        (app) =>
-          app.name.toLowerCase().includes(trimmedQuery) ||
-          (app.developer?.username ?? "").toLowerCase().includes(trimmedQuery)
-      )
-    : apps;
+  // "כל האפליקציות" יכול להכיל אלפים, כל אחת כרטיס כבד - חיפוש בעדיפות נמוכה ותצוגה הדרגתית.
+  const deferredQuery = useDeferredValue(query);
+  const trimmedQuery = deferredQuery.trim().toLowerCase();
+  const filteredApps = useMemo(
+    () =>
+      trimmedQuery
+        ? apps.filter(
+            (app) =>
+              app.name.toLowerCase().includes(trimmedQuery) ||
+              (app.developer?.username ?? "").toLowerCase().includes(trimmedQuery)
+          )
+        : apps,
+    [apps, trimmedQuery]
+  );
+  const { visible: visibleApps, button: showMoreButton } = useShowMore(filteredApps, 50, trimmedQuery);
 
   if (apps.length === 0) {
     return <div className="card p-10 text-center text-gray-500">{emptyMessage ?? "אין אפליקציות הממתינות לבדיקה כרגע 🎉"}</div>;
@@ -187,7 +195,7 @@ export default function ReviewQueue({
       {filteredApps.length === 0 ? (
         <div className="card p-10 text-center text-gray-500">לא נמצאו תוצאות התואמות לחיפוש.</div>
       ) : (
-      filteredApps.map((app) => (
+      visibleApps.map((app) => (
         <div key={app.id} className="card flex flex-col gap-3 p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -313,6 +321,7 @@ export default function ReviewQueue({
         </div>
       ))
       )}
+      {showMoreButton}
     </div>
   );
 }

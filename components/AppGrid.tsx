@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Search, Smartphone, Monitor, SlidersHorizontal, ArrowDownWideNarrow, ArrowDownAZ, HardDrive, Check, Bell, BellRing, Clock, Flame, X } from "lucide-react";
 import AppCard from "./AppCard";
@@ -184,8 +184,11 @@ export default function AppGrid({
     return map;
   }, [items]);
 
+  // הסינון והציור מחדש של הכרטיסים רצים בעדיפות נמוכה (useDeferredValue): שדה החיפוש מגיב מיד
+  // לכל הקשה גם כשיש אלפי אפליקציות, והרשימה מתעדכנת רגע אחרי.
+  const deferredQuery = useDeferredValue(query);
   const filtered = useMemo(() => {
-    const q = query.toLowerCase().trim();
+    const q = deferredQuery.toLowerCase().trim();
     const list = items.filter(({ app }) => {
       // במצב "החמים" מציגים את הרשימה החמה מכל הסוגים (אפליקציות ותוכנות יחד)
       const matchesTab = hotOrder ? hotOrder.has(app.id) : mainTab === "apps" ? isApk(app) : !isApk(app);
@@ -205,7 +208,7 @@ export default function AppGrid({
     else if (sort === "name") sorted.sort((a, b) => a.app.name.localeCompare(b.app.name, "he"));
     else if (sort === "size") sorted.sort((a, b) => (b.app.file_size_bytes ?? 0) - (a.app.file_size_bytes ?? 0));
     return sorted;
-  }, [items, query, category, mainTab, sort, searchIndex, remote, hotOrder]);
+  }, [items, deferredQuery, category, mainTab, sort, searchIndex, remote, hotOrder]);
 
   const activeItem = activeId ? items.find(({ app }) => app.id === activeId) ?? null : null;
   const closeModal = useCallback(() => setActiveId(null), []);
@@ -219,7 +222,7 @@ export default function AppGrid({
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [query, category, mainTab, sort, hotOpen]);
+  }, [deferredQuery, category, mainTab, sort, hotOpen]);
 
   const visibleItems = filtered.slice(0, visibleCount);
   const hasMore = visibleCount < filtered.length;

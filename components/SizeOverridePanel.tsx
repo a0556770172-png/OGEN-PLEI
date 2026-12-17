@@ -1,5 +1,6 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
+import { useShowMore } from "@/lib/useShowMore";
 import { useRouter } from "next/navigation";
 import { Search, Loader2, HardDrive, X, Infinity as InfinityIcon } from "lucide-react";
 import type { Profile } from "@/types/database";
@@ -18,13 +19,15 @@ export default function SizeOverridePanel({ profiles, isAdmin = true, selfId }: 
   const [busyId, setBusyId] = useState<string | null>(null);
   const staffCapMb = 1024;
 
+  const deferredQuery = useDeferredValue(query);
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     const list = q
       ? profiles.filter((p) => p.username.toLowerCase().includes(q) || (p.email ?? "").toLowerCase().includes(q))
       : profiles;
     return [...list].sort((a, b) => a.username.localeCompare(b.username, "he"));
-  }, [profiles, query]);
+  }, [profiles, deferredQuery]);
+  const { visible, button: showMoreButton } = useShowMore(filtered, 100, deferredQuery);
 
   async function setOverride(id: string, username: string) {
     // לעצמך (מנהל או פיקוח) אפשר לתת חריגה של עד 1GB; מנהל בפועל לאחרים - ללא הגבלה.
@@ -164,7 +167,7 @@ export default function SizeOverridePanel({ profiles, isAdmin = true, selfId }: 
             </tr>
           </thead>
           <tbody>
-            {filtered.map((p) => (
+            {visible.map((p) => (
               <tr key={p.id} className="border-b border-border/50 last:border-0 hover:bg-surface2/50">
                 <td className="px-4 py-3">
                   <div className="font-bold text-white">{p.username}{p.id === selfId && <span className="ms-1.5 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold text-primary-light">אתה</span>}</div>
@@ -230,6 +233,7 @@ export default function SizeOverridePanel({ profiles, isAdmin = true, selfId }: 
           </tbody>
         </table>
       </div>
+      {showMoreButton}
     </div>
   );
 }
