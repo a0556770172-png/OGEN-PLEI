@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Siren, X, Send, CheckCircle2, AlertTriangle, Clock, User } from "lucide-react";
 import {
   STAFF_ALERT_CATEGORIES, STAFF_ALERT_URGENCY, STAFF_ALERT_MAX_CHARS, buildAlertSms, smsPartsFor,
@@ -14,13 +15,14 @@ export default function StaffAlertButton({ senderName, senderRole }: { senderNam
     <>
       <button
         onClick={() => setOpen(true)}
-        className="group flex w-full items-center justify-center gap-3 rounded-2xl border-2 border-red-500/60 bg-gradient-to-l from-red-600 to-orange-500 px-6 py-4 text-lg font-black text-[#fff] shadow-[0_0_30px_rgba(239,68,68,0.35)] transition hover:scale-[1.01] hover:shadow-[0_0_40px_rgba(239,68,68,0.55)] sm:w-auto"
+        className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-xl bg-gradient-to-l from-red-600 to-orange-500 px-4 py-2 text-sm font-bold text-[#fff] shadow-[0_0_16px_rgba(239,68,68,0.35)] transition hover:opacity-90 sm:self-auto"
       >
-        <Siren className="h-6 w-6 animate-pulse" />
-        שליחת התראה דחופה למנהל
-        <span className="hidden rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-bold sm:inline">SMS מיידי</span>
+        <Siren className="h-4 w-4" />
+        התראה דחופה למנהל
       </button>
-      {open && <StaffAlertDialog senderName={senderName} senderRole={senderRole} onClose={() => setOpen(false)} />}
+      {/* דרך portal ל-body: עטיפות העמוד (אנימציית מעבר) שוברות position:fixed וחותכות את החלון */}
+      {open && typeof document !== "undefined" &&
+        createPortal(<StaffAlertDialog senderName={senderName} senderRole={senderRole} onClose={() => setOpen(false)} />, document.body)}
     </>
   );
 }
@@ -76,8 +78,8 @@ function StaffAlertDialog({ senderName, senderRole, onClose }: { senderName: str
   }
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm sm:items-center" onClick={onClose}>
-      <div className="card my-8 flex w-full max-w-xl flex-col gap-4 border-red-500/40 p-6" onClick={(e) => e.stopPropagation()} dir="rtl">
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm" onClick={onClose}>
+      <div className="card flex max-h-[calc(100dvh-1.5rem)] w-full max-w-lg flex-col gap-3 overflow-y-auto border-red-500/40 p-5" onClick={(e) => e.stopPropagation()} dir="rtl">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-red-500/15 text-red-400">
@@ -151,7 +153,7 @@ function StaffAlertDialog({ senderName, senderRole, onClose }: { senderName: str
             <label className="flex flex-col gap-1.5">
               <span className="text-sm font-bold text-gray-300">מה הבעיה?</span>
               <textarea
-                className="input-field min-h-[120px] resize-y"
+                className="input-field min-h-[90px] resize-y"
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 placeholder="לדוגמה: כפתור ההורדה לא עובד באפליקציה X, כבר 20 דקות. ניסיתי לרענן ולא עזר."
