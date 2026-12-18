@@ -4,6 +4,7 @@ import { getReviewQueueApps, getAllAppsForAdmin, getPendingSuggestionsCount, get
 import { getSiteReviews } from "@/lib/siteReviews";
 import { getForumModerationFeed } from "@/lib/forum";
 import ModeratorDashboardClient from "@/components/ModeratorDashboardClient";
+import StaffAlertButton from "@/components/StaffAlertButton";
 
 export const dynamic = "force-dynamic";
 
@@ -31,9 +32,13 @@ export default async function ModeratorDashboard() {
 
   return (
     <div className="flex flex-col gap-8">
-      <div>
-        <h1 className="text-3xl font-black">פאנל פיקוח</h1>
-        <p className="text-gray-400">בדיקת אפליקציות ותוכנות, הצעות אפליקציות ופניות תמיכה</p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-3xl font-black">פאנל פיקוח</h1>
+          <p className="text-gray-400">בדיקת אפליקציות ותוכנות, הצעות אפליקציות ופניות תמיכה</p>
+        </div>
+        {/* משהו חריג / לא עובד / בעיה שאין לצוות יכולת לטפל בה - SMS מיידי למנהל */}
+        <StaffAlertButton senderName={profile.username} senderRole={profile.role === "admin" ? "מנהל" : "צוות פיקוח"} />
       </div>
       <ModeratorDashboardClient
         apps={apps}
