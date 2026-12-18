@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Siren, CheckCircle2, RotateCcw, Smartphone, Clock } from "lucide-react";
+import { Siren, CheckCircle2, RotateCcw, Smartphone, Clock, Settings, Send } from "lucide-react";
 import { STAFF_ALERT_CATEGORIES, STAFF_ALERT_URGENCY, type StaffAlertRow } from "@/lib/staffAlerts";
 
 const SMS_LABEL: Record<string, { label: string; cls: string }> = {
@@ -49,9 +49,11 @@ export default function StaffAlertsAdminPanel() {
         <span className="flex items-center gap-2 font-bold text-white"><Siren className="h-5 w-5 text-red-400" /> {open} התראות פתוחות</span>
         <span className="flex items-center gap-2 text-gray-400">
           <Smartphone className="h-4 w-4" />
-          {smsReady ? <>יתרת SMS בימות המשיח: <b className={balance !== null && balance < 1 ? "text-red-400" : "text-white"}>{balance ?? "לא ידוע"}</b> יחידות</> : <span className="text-gold">שליחת SMS עוד לא הוגדרה בשרת</span>}
+          {smsReady ? <>יתרת SMS בימות המשיח: <b className={balance !== null && balance < 1 ? "text-red-400" : "text-white"}>{balance ?? "לא ידוע"}</b> יחידות</> : <span className="text-gold">שליחת SMS עוד לא הוגדרה - מלא את ההגדרות למטה</span>}
         </span>
       </div>
+
+      <SmsSettings startOpen={!smsReady} onSaved={load} />
 
       {alerts.length === 0 && <div className="card p-8 text-center text-gray-500">עוד לא נשלחו התראות מהצוות.</div>}
 
@@ -90,6 +92,106 @@ export default function StaffAlertsAdminPanel() {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+// הגדרות ה-SMS (מפתח ימות המשיח, מערכת, טלפון) - נשמרות בשרת בלבד, המפתח לא חוזר לדפדפן.
+function SmsSettings({ startOpen, onSaved }: { startOpen: boolean; onSaved: () => void }) {
+  const [open, setOpen] = useState(startOpen);
+  const [cfg, setCfg] = useState<{ source: string; configured: boolean; keyHint: string | null; systemNumber: string; phones: string } | null>(null);
+  const [apiKey, setApiKey] = useState("");
+  const [systemNumber, setSystemNumber] = useState("");
+  const [phones, setPhones] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    fetch("/api/admin/staff-alerts-config", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        setCfg(d);
+        setSystemNumber(d.systemNumber || "");
+        setPhones(d.phones || "");
+      })
+      .catch(() => {});
+  }, []);
+
+  async function call(body: object) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await fetch("/api/admin/staff-alerts-config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "שגיאה");
+      return d;
+    } catch (e: any) {
+      setMsg({ ok: false, text: e.message });
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function save() {
+    const d = await call({ action: "save", apiKey, systemNumber, phones });
+    if (d) {
+      setCfg(d);
+      setApiKey("");
+      setMsg({ ok: true, text: `נשמר ואומת מול ימות המשיח. יתרה: ${d.balance} יחידות SMS.` });
+      onSaved();
+    }
+  }
+
+  async function test() {
+    const d = await call({ action: "test" });
+    if (d) setMsg({ ok: true, text: `נשלחה הודעת בדיקה (${d.units} יחידות). בדוק את הטלפון.` });
+  }
+
+  const fromEnv = cfg?.source === "env";
+  return (
+    <div className="card flex flex-col gap-3 p-4">
+      <button onClick={() => setOpen(!open)} className="flex items-center justify-between text-sm font-bold text-white">
+        <span className="flex items-center gap-2"><Settings className="h-4 w-4 text-gray-400" /> הגדרות שליחת SMS</span>
+        <span className={cfg?.configured ? "text-green-400" : "text-gold"}>{cfg ? (cfg.configured ? "מחובר" : "לא מוגדר") : ""}</span>
+      </button>
+      {open && cfg && (
+        <div className="flex flex-col gap-3">
+          {fromEnv ? (
+            <p className="text-xs text-gray-400">ההגדרות נקבעות בקובץ ‎.env.local בשרת (מערכת {cfg.systemNumber}, טלפון {cfg.phones}).</p>
+          ) : (
+            <>
+              <label className="flex flex-col gap-1 text-xs text-gray-400">
+                מפתח API של ימות המשיח {cfg.keyHint && <span>(שמור: {cfg.keyHint} - השאר ריק כדי לא לשנות)</span>}
+                <input className="input-field" type="password" autoComplete="off" dir="ltr" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="yk_live_..." />
+              </label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="flex flex-col gap-1 text-xs text-gray-400">
+                  מספר המערכת שממנה שולחים
+                  <input className="input-field" dir="ltr" value={systemNumber} onChange={(e) => setSystemNumber(e.target.value)} placeholder="0779710667" />
+                </label>
+                <label className="flex flex-col gap-1 text-xs text-gray-400">
+                  הטלפון שלך (אפשר כמה, מופרדים בפסיק)
+                  <input className="input-field" dir="ltr" value={phones} onChange={(e) => setPhones(e.target.value)} placeholder="05XXXXXXXX" />
+                </label>
+              </div>
+            </>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {!fromEnv && (
+              <button onClick={save} disabled={busy} className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-[#fff] disabled:opacity-50">
+                {busy ? "בודק..." : "שמירה ובדיקה"}
+              </button>
+            )}
+            {cfg.configured && (
+              <button onClick={test} disabled={busy} className="flex items-center gap-1.5 rounded-xl bg-surface2 px-4 py-2 text-sm font-bold text-gray-300 hover:text-white disabled:opacity-50">
+                <Send className="h-4 w-4" /> שלח SMS בדיקה
+              </button>
+            )}
+          </div>
+          {msg && <p className={`text-sm ${msg.ok ? "text-green-400" : "text-red-400"}`}>{msg.text}</p>}
+        </div>
+      )}
     </div>
   );
 }

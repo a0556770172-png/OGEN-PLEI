@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireProfile, isStaff } from "@/lib/auth-helpers";
 import { createAdminSupabase } from "@/lib/supabase/admin";
-import { adminAlertPhones, sendSms, smsBalance, smsConfigured, SmsError } from "@/lib/yemotSms";
+import { getSmsConfig, isConfigured, sendSms, smsBalance, SmsError } from "@/lib/yemotSms";
 import { notifyAdminsInApp } from "@/lib/notifications";
 import {
   STAFF_ALERT_CATEGORIES, STAFF_ALERT_URGENCY, STAFF_ALERT_MAX_CHARS, buildAlertSms,
@@ -33,10 +33,12 @@ export async function GET(req: Request) {
   const { data, error } = await q;
   if (error) return NextResponse.json({ error: "שגיאה בטעינה" }, { status: 500 });
 
+  const cfg = await getSmsConfig();
+  const ready = isConfigured(cfg);
   return NextResponse.json({
     alerts: data ?? [],
-    smsReady: smsConfigured(),
-    ...(isAdmin ? { balance: smsConfigured() ? await smsBalance() : null } : {})
+    smsReady: ready,
+    ...(isAdmin ? { balance: ready ? await smsBalance(cfg) : null } : {})
   });
 }
 
@@ -79,16 +81,17 @@ export async function POST(req: Request) {
   let smsStatus: "sent" | "failed" | "skipped" = "skipped";
   let smsError: string | null = null;
   let units: number | null = null;
-  if (smsConfigured()) {
+  const cfg = await getSmsConfig();
+  if (isConfigured(cfg)) {
     try {
-      units = await sendSms(adminAlertPhones(), smsText);
+      units = await sendSms(cfg, smsText);
       smsStatus = "sent";
     } catch (e) {
       smsStatus = "failed";
       smsError = e instanceof SmsError ? e.message : "שגיאה לא צפויה בשליחה";
     }
   } else {
-    smsError = "שליחת SMS עוד לא הוגדרה בשרת";
+    smsError = "שליחת SMS עוד לא הוגדרה (לוח המנהל > התראות מהצוות > הגדרות)";
   }
   await admin.from("staff_alerts").update({ sms_status: smsStatus, sms_error: smsError, sms_units: units }).eq("id", row.id);
 

@@ -7,18 +7,26 @@
 // - GET /switch/GetCustomerSmsTransactions -> rows[0].newBalance = יתרת יחידות ה-SMS האמיתית.
 // חיוב (נראה בתנועות): יחידת SMS אחת לכל חלק של 70 תווים (SMS בעברית = Unicode).
 //
-// הגדרות (רק בשרת, ב-.env.local - לעולם לא בקוד, הריפו ציבורי):
-//   YEMOT_API_KEY        - המפתח (yk_live_...)
-//   YEMOT_SYSTEM_NUMBER  - מספר המערכת שממנה שולחים (למשל 0779710667). או YEMOT_SWITCH_ID ישירות.
-//   ADMIN_ALERT_PHONE    - הטלפון של המנהל. אפשר כמה מספרים מופרדים בפסיק.
+// הגדרות - לעולם לא בקוד (הריפו ציבורי). שני מקורות, הראשון גובר:
+//   1. .env.local בשרת: YEMOT_API_KEY, YEMOT_SYSTEM_NUMBER (או YEMOT_SWITCH_ID), ADMIN_ALERT_PHONE
+//   2. טבלת private_settings (מיגרציה 0095) - נשמרת מלוח המנהל, טאב "התראות מהצוות".
+import { createAdminSupabase } from "@/lib/supabase/admin";
+import { memo } from "@/lib/memo";
 
 const API = "https://rest.yemot.co.il/api/v1";
 export const SMS_SEGMENT = 70;
 export const SMS_UNITS_PER_SEGMENT = 1;
-
-let cachedSwitch: string | null = null;
+export const PRIVATE_KEYS = ["yemot_api_key", "yemot_system_number", "admin_alert_phone"] as const;
 
 export class SmsError extends Error {}
+
+export interface SmsConfig {
+  apiKey: string;
+  systemNumber: string;
+  switchId: string;
+  phones: string[];
+  source: "env" | "db" | "none";
+}
 
 export function smsSegments(text: string): number {
   return Math.max(1, Math.ceil([...text].length / SMS_SEGMENT));
@@ -30,40 +38,73 @@ export function normalizeIsraeliPhone(phone: string): string | null {
   return /^0\d{8,9}$/.test(p) ? p : null;
 }
 
-export function adminAlertPhones(): string[] {
-  return (process.env.ADMIN_ALERT_PHONE || "")
-    .split(/[,;\s]+/)
-    .map(normalizeIsraeliPhone)
-    .filter((p): p is string => !!p);
+export function parsePhones(raw: string): string[] {
+  return (raw || "").split(/[,;\s]+/).map(normalizeIsraeliPhone).filter((p): p is string => !!p);
 }
 
-export function smsConfigured(): boolean {
-  return !!process.env.YEMOT_API_KEY && adminAlertPhones().length > 0 &&
-    !!(process.env.YEMOT_SWITCH_ID || process.env.YEMOT_SYSTEM_NUMBER);
+export function clearSmsConfigCache() {
+  cfgCacheBust++;
+}
+let cfgCacheBust = 0;
+
+async function loadDbSettings(): Promise<Record<string, string>> {
+  const { data } = await createAdminSupabase().from("private_settings").select("key, value").in("key", PRIVATE_KEYS as unknown as string[]);
+  return Object.fromEntries((data ?? []).map((r: any) => [r.key, r.value]));
 }
 
-function authHeader(): Record<string, string> {
-  const key = process.env.YEMOT_API_KEY;
-  if (!key) throw new SmsError("חסר YEMOT_API_KEY בשרת");
-  return { Authorization: "Bearer " + key };
+export async function getSmsConfig(): Promise<SmsConfig> {
+  const env = process.env;
+  if (env.YEMOT_API_KEY) {
+    return {
+      apiKey: env.YEMOT_API_KEY,
+      systemNumber: env.YEMOT_SYSTEM_NUMBER || "",
+      switchId: env.YEMOT_SWITCH_ID || "",
+      phones: parsePhones(env.ADMIN_ALERT_PHONE || ""),
+      source: "env"
+    };
+  }
+  // 15 שניות: האתר רץ ב-3 מופעים, כך ששמירה מלוח המנהל נקלטת בכולם תוך רגע.
+  const db = await memo(`private-sms-settings-${cfgCacheBust}`, 15_000, loadDbSettings).catch(() => ({} as Record<string, string>));
+  return {
+    apiKey: db.yemot_api_key || "",
+    systemNumber: db.yemot_system_number || "",
+    switchId: "",
+    phones: parsePhones(db.admin_alert_phone || ""),
+    source: db.yemot_api_key ? "db" : "none"
+  };
 }
 
-async function switchId(): Promise<string> {
-  if (cachedSwitch) return cachedSwitch;
-  if (process.env.YEMOT_SWITCH_ID) return (cachedSwitch = process.env.YEMOT_SWITCH_ID);
-  const wanted = normalizeIsraeliPhone(process.env.YEMOT_SYSTEM_NUMBER || "");
-  const r = await fetch(API + "/switches/search", { headers: authHeader(), signal: AbortSignal.timeout(15_000), cache: "no-store" });
-  const d: any = await r.json().catch(() => ({}));
-  const items: any[] = d?.data?.items ?? [];
-  const hit = items.find((i) => normalizeIsraeliPhone(String(i.number)) === wanted);
-  if (!hit) throw new SmsError("מערכת ימות המשיח לא נמצאה בחשבון");
-  return (cachedSwitch = String(hit.id));
+export function isConfigured(c: SmsConfig): boolean {
+  return !!c.apiKey && c.phones.length > 0 && !!(c.switchId || c.systemNumber);
+}
+
+const switchCache = new Map<string, string>();
+
+async function resolveSwitch(c: SmsConfig): Promise<string> {
+  if (c.switchId) return c.switchId;
+  const cacheKey = c.apiKey.slice(-12) + ":" + c.systemNumber;
+  const cached = switchCache.get(cacheKey);
+  if (cached) return cached;
+  const wanted = normalizeIsraeliPhone(c.systemNumber);
+  let d: any = {};
+  try {
+    const r = await fetch(API + "/switches/search", { headers: { Authorization: "Bearer " + c.apiKey }, signal: AbortSignal.timeout(15_000), cache: "no-store" });
+    d = await r.json().catch(() => ({}));
+  } catch {
+    throw new SmsError("אין חיבור לימות המשיח");
+  }
+  if (d?.success === false) throw new SmsError("מפתח ימות המשיח לא תקין");
+  const hit = (d?.data?.items ?? []).find((i: any) => normalizeIsraeliPhone(String(i.number)) === wanted);
+  if (!hit) throw new SmsError("מספר המערכת לא נמצא בחשבון ימות המשיח");
+  switchCache.set(cacheKey, String(hit.id));
+  return String(hit.id);
 }
 
 // מחזיר את מספר היחידות שחויבו. זורק SmsError עם הסבר בעברית כשנכשל.
-export async function sendSms(phones: string[], message: string): Promise<number> {
-  if (phones.length === 0) throw new SmsError("לא הוגדר טלפון למנהל (ADMIN_ALERT_PHONE)");
-  const headers = { ...authHeader(), "switch-id": await switchId() };
+export async function sendSms(c: SmsConfig, message: string, phones: string[] = c.phones): Promise<number> {
+  if (!c.apiKey) throw new SmsError("לא הוגדר מפתח ימות המשיח");
+  if (phones.length === 0) throw new SmsError("לא הוגדר טלפון למנהל");
+  const headers = { Authorization: "Bearer " + c.apiKey, "switch-id": await resolveSwitch(c) };
   const body = new URLSearchParams({ phones: phones.join(":"), message, sendFlashMessage: "0" });
   let r: Response;
   try {
@@ -80,10 +121,10 @@ export async function sendSms(phones: string[], message: string): Promise<number
   return Number(d.Billing) || 0;
 }
 
-export async function smsBalance(): Promise<number | null> {
+export async function smsBalance(c: SmsConfig): Promise<number | null> {
   try {
     const r = await fetch(API + "/switch/GetCustomerSmsTransactions", {
-      headers: { ...authHeader(), "switch-id": await switchId() },
+      headers: { Authorization: "Bearer " + c.apiKey, "switch-id": await resolveSwitch(c) },
       signal: AbortSignal.timeout(15_000),
       cache: "no-store"
     });
