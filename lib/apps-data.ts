@@ -121,6 +121,21 @@ export async function getHomeCards(): Promise<{ cards: HomeCard[]; total: number
   });
 }
 
+// אפליקציות בתשלום שאושרו כשהמסלול העסקי עוד סגור: מוצגות בעמוד הבית למנהל בלבד. מוחזרות בנפרד
+// ולא בתוך getHomeCards, כי הרשימה ההיא (וגם api/apps/rest) משותפת ונשמרת במטמון לכל הגולשים.
+export async function getAdminPreviewCards(profile: { role?: string | null } | null | undefined): Promise<HomeCard[]> {
+  if (profile?.role !== "admin" || (await businessTrackReleased())) return [];
+  const { data } = await createAdminSupabase()
+    .from("apps")
+    .select(`${LITE_COLUMNS}, developer:profiles!apps_developer_id_fkey(username), partner:profiles!apps_partner_id_fkey(username)`)
+    .eq("status", "approved")
+    .not("price_cents", "is", null)
+    .is("sales_frozen_at", null)
+    .order("created_at", { ascending: false })
+    .limit(200);
+  return ((data ?? []) as unknown as AppRow[]).map((app) => ({ app: { ...slimForCard(app), admin_preview: true }, iconUrl: iconUrlSync(app.icon_key) }));
+}
+
 const APP_FULL_SELECT = "*, developer:profiles!apps_developer_id_fkey(username, points, is_pro), partner:profiles!apps_partner_id_fkey(username)";
 const APP_FULL_SELECT_LEGACY = "*, developer:profiles!apps_developer_id_fkey(username, points, is_pro)";
 

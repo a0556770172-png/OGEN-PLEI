@@ -28,8 +28,11 @@ const SORT_OPTIONS: { key: SortKey; label: string; icon: typeof ArrowDownAZ }[] 
 // המלאה כרגיל (items) - רק הרינדור בפועל של הכרטיסים מוגבל ומתרחב בהדרגה.
 const PAGE_SIZE = 40;
 
+const NO_ITEMS: { app: AppRow; iconUrl: string | null }[] = [];
+
 export default function AppGrid({
   items: initialItems,
+  previewItems = NO_ITEMS,
   totalCount,
   totals,
   categories,
@@ -39,6 +42,8 @@ export default function AppGrid({
 }: {
   // הכרטיסים הראשונים בלבד (נשלחים בדף עצמו - טעינה ראשונה קלה); השאר נטענים ברקע מיד אחרי שהעמוד מוצג
   items: { app: AppRow; iconUrl: string | null }[];
+  // אפליקציות בתשלום שמוצגות בינתיים למנהל בלבד - לא נספרות ב-totalCount ולא משפיעות על טעינת השאר
+  previewItems?: { app: AppRow; iconUrl: string | null }[];
   // כמה אפליקציות יש בסך הכול (כולל אלה שעוד לא נטענו) וחלוקה לאפליקציות/תוכנות - למונים ולטעינת השאר
   totalCount?: number;
   totals?: { apps: number; software: number };
@@ -112,8 +117,14 @@ export default function AppGrid({
   // טעינת שאר האפליקציות ברקע (אחרי הציור הראשון), כדי שחיפוש/מיון/סינון יעבדו על הרשימה המלאה
   const total = totalCount ?? initialItems.length;
   const [extra, setExtra] = useState<{ app: AppRow; iconUrl: string | null }[]>([]);
-  const items = useMemo(() => (extra.length ? [...initialItems, ...extra] : initialItems), [initialItems, extra]);
-  const allLoaded = items.length >= total;
+  const items = useMemo(() => {
+    const store = extra.length ? [...initialItems, ...extra] : initialItems;
+    if (!previewItems.length) return store;
+    // מיד אחרי הפתיחה לכולם אותה אפליקציה יכולה להגיע גם מהרשימה הרגילה - לא מציגים אותה פעמיים
+    const shown = new Set(store.map(({ app }) => app.id));
+    return [...previewItems.filter(({ app }) => !shown.has(app.id)), ...store];
+  }, [initialItems, extra, previewItems]);
+  const allLoaded = initialItems.length + extra.length >= total;
   useEffect(() => {
     if (initialItems.length >= total) return;
     let cancelled = false;

@@ -2,7 +2,7 @@ import { createAdminSupabase } from "./supabase/admin";
 import { getAvatarUrl } from "./avatar";
 import { memo } from "./memo";
 import type { AppRow } from "@/types/database";
-import { businessTrackReleased } from "./businessTrack";
+import { businessTrackReleased, isBusinessTrackVisible } from "./businessTrack";
 
 // פרטים ציבוריים בלבד (לא חושפים אימייל/טלפון/סטטוס חסימה וכו') - נשלף כאן בצד השרת
 // עם ה-admin client (עוקף RLS) ומחזירים ללקוח רק את השדות הבטוחים האלה.
@@ -153,7 +153,7 @@ export async function getPublicUsersList(): Promise<PublicUserSummary[]> {
   );
 }
 
-export async function getPublicUserDetail(id: string): Promise<PublicUserDetail | null> {
+export async function getPublicUserDetail(id: string, viewer?: { role?: string | null } | null): Promise<PublicUserDetail | null> {
   const admin = createAdminSupabase();
   // select("*") - עמיד לכך שמיגרציה 0039 (mitmachim_url) עוד לא רצה.
   const { data: p } = await admin.from("profiles").select("*").eq("id", id).single();
@@ -164,8 +164,8 @@ export async function getPublicUserDetail(id: string): Promise<PublicUserDetail 
     .select("*, developer:profiles!apps_developer_id_fkey(username), partner:profiles!apps_partner_id_fkey(username)")
     .or(`developer_id.eq.${id},partner_id.eq.${id}`)
     .eq("status", "approved");
-  // עד לשחרור המסלול העסקי, אפליקציות בתשלום לא מוצגות בפרופיל הציבורי.
-  if (!(await businessTrackReleased())) appsQuery = appsQuery.is("price_cents", null);
+  // עד לשחרור המסלול העסקי, אפליקציות בתשלום מוצגות בפרופיל הציבורי למנהל בלבד.
+  if (!isBusinessTrackVisible(viewer, await businessTrackReleased())) appsQuery = appsQuery.is("price_cents", null);
   else appsQuery = appsQuery.is("sales_frozen_at", null);
   const { data: appsData } = await appsQuery.order("created_at", { ascending: false });
 

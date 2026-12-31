@@ -32,7 +32,8 @@ function timeAgoLabel(dateStr: string | null) {
 }
 
 export default async function PublicUserPage({ params }: { params: { id: string } }) {
-  const user = await getPublicUserDetail(params.id);
+  const { user: viewer, profile: viewerProfile } = await getCurrentProfile();
+  const user = await getPublicUserDetail(params.id, viewerProfile);
   if (!user) notFound();
 
   const isDeveloper = user.role === "developer" || user.role === "admin";
@@ -40,7 +41,6 @@ export default async function PublicUserPage({ params }: { params: { id: string 
     user.apps.map(async (app) => ({ app, iconUrl: await getIconUrl(app.icon_key) }))
   );
 
-  const { user: viewer } = await getCurrentProfile();
   const isSelf = !!viewer && viewer.id === user.id;
   const viewerCanActOnOther = !!viewer && !isSelf;
 

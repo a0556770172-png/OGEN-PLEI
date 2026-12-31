@@ -103,6 +103,8 @@ export interface AppRow {
   last_sale_at?: string | null;
   // הוקפאה ע"י המנהל אחרי חודש בלי קנייה (מיגרציה 0098)
   sales_frozen_at?: string | null;
+  // לא עמודה במסד: כרטיס שמוצג בינתיים למנהל בלבד (ראו getAdminPreviewCards)
+  admin_preview?: boolean;
   name: string;
   short_description: string;
   description_html: string;

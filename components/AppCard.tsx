@@ -67,6 +67,9 @@ function AppCard({
           {app.price_cents != null && (
             <span dir="ltr" className="rounded-full bg-gold px-2 py-0.5 text-[11px] font-black text-[#241a02]">${(app.price_cents / 100).toFixed(2)}</span>
           )}
+          {app.admin_preview && (
+            <span className="rounded-full bg-primary/20 px-2 py-0.5 text-[10px] font-bold text-primary-light ring-1 ring-primary/40">מוצג רק לך</span>
+          )}
           {heat !== undefined && (
             <span className="inline-flex items-center gap-1 rounded-full bg-orange-500/20 px-2 py-0.5 text-[10px] font-bold text-orange-300 ring-1 ring-orange-400/40">
               <Flame className="h-3 w-3" /> {heat > 0 ? `${heat.toLocaleString("he-IL")} השבוע` : "מבוקש"}

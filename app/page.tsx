@@ -3,7 +3,7 @@ import AppGrid from "@/components/AppGrid";
 import UpdatesPopup from "@/components/UpdatesPopup";
 import ReferralHomeBanner from "@/components/ReferralHomeBanner";
 import ForumMoveTour from "@/components/ForumMoveTour";
-import { getHomeCards } from "@/lib/apps-data";
+import { getAdminPreviewCards, getHomeCards } from "@/lib/apps-data";
 import { getCategoriesServer } from "@/lib/categories";
 import { getUsersStats } from "@/lib/users-data";
 import { getTotalSiteVisits } from "@/lib/site-stats";
@@ -30,6 +30,7 @@ export default async function HomePage() {
   ]);
   const { cards, total, apkCount, totalDownloads } = home;
 
+  const previewItems = await getAdminPreviewCards(profile);
   const updates = user ? [...(await getUserAppUpdates(user.id)).values()] : [];
   const updateAppIds = updates.map((u) => u.appId);
   // צוות (מנהל/פיקוח) יכול לערוך את פוסט הפרסום של כל אפליקציה ישירות מהחנות - ראו AppModal.
@@ -47,7 +48,7 @@ export default async function HomePage() {
         totalVisits={totalVisits}
         forumButtonVisible={siteSettings.forum_button_visible}
       />
-      <AppGrid items={cards.slice(0, INITIAL_CARDS)} totalCount={total} totals={{ apps: apkCount, software: total - apkCount }} categories={categories} updateAppIds={updateAppIds} viewerIsStaff={viewerIsStaff} loggedIn={!!user} />
+      <AppGrid previewItems={previewItems} items={cards.slice(0, INITIAL_CARDS)} totalCount={total} totals={{ apps: apkCount, software: total - apkCount }} categories={categories} updateAppIds={updateAppIds} viewerIsStaff={viewerIsStaff} loggedIn={!!user} />
     </div>
   );
 }

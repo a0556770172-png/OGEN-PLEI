@@ -2,6 +2,10 @@ import Link from "next/link";
 import { Briefcase, ChevronLeft } from "lucide-react";
 import { PAYMENTS } from "@/lib/constants";
 
+const Beta = () => (
+  <span className="inline-block shrink-0 rounded-full bg-gold px-2 py-0.5 align-middle text-[11px] font-black leading-none text-[#241a02]">בטא</span>
+);
+
 // הכניסה למסלול העסקי בפרופיל. מוצג רק כשהמסלול גלוי למשתמש.
 // מי שעוד אין לו חשבון עסקי, גם משתמש רגיל, רואה פרסומת; בעל חשבון רואה כניסה קצרה.
 export default function BusinessEntry({ isBusiness, isProMax, isDeveloper }: { isBusiness: boolean; isProMax: boolean; isDeveloper: boolean }) {
@@ -10,7 +14,7 @@ export default function BusinessEntry({ isBusiness, isProMax, isDeveloper }: { i
       <Link href="/business" className="biz-hero flex flex-col gap-4 rounded-2xl border border-gold/40 p-5 transition hover:border-gold sm:flex-row sm:items-center">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gold/20 text-gold"><Briefcase className="h-6 w-6" /></span>
         <span className="flex-1">
-          <span className="block text-lg font-black text-white">החשבון העסקי שלי</span>
+          <span className="block text-lg font-black text-white">החשבון העסקי שלי <Beta /></span>
           <span className="block text-sm text-gray-400">מכירות, יתרה, מפתחות והעלאת אפליקציה בתשלום</span>
         </span>
         <span className="biz-btn text-sm">כניסה לחשבון <ChevronLeft className="h-4 w-4" /></span>
@@ -26,7 +30,7 @@ export default function BusinessEntry({ isBusiness, isProMax, isDeveloper }: { i
   return (
     <section className="biz-hero flex flex-col gap-5 rounded-2xl border border-gold/40 p-6">
       <div>
-        <h2 className="text-2xl font-black text-white">{isDeveloper ? "האפליקציות שלך יכולות להרוויח כסף" : "יש לך רעיון לאפליקציה? אפשר להרוויח ממנו"}</h2>
+        <h2 className="text-2xl font-black text-white">{isDeveloper ? "האפליקציות שלך יכולות להרוויח כסף" : "יש לך רעיון לאפליקציה? אפשר להרוויח ממנו"} <Beta /></h2>
         <p className="mt-1.5 text-sm leading-relaxed text-gray-300">
           {isDeveloper
             ? "במסלול העסקי קובעים מחיר, ואנחנו דואגים לתשלום, למסירה ולפרסום."
