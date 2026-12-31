@@ -8,8 +8,9 @@ import { getAvatarUrl } from "@/lib/avatar";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { planFor, PRO_MAX } from "@/lib/constants";
 import Link from "next/link";
-import Image from "next/image";
-import { Rocket, MessageSquareText, History, Star, User as UserIcon, ExternalLink, Coins, Terminal } from "lucide-react";
+import { Rocket, MessageSquareText, History, Star, User as UserIcon, ExternalLink, Terminal, LayoutDashboard, BarChart3, Bell, Gift, ShieldCheck, Calendar } from "lucide-react";
+import ProfileHeader from "@/components/profile/ProfileHeader";
+import ProfileTabs, { type ProfileTab } from "@/components/profile/ProfileTabs";
 import AvatarUploadForm from "@/components/AvatarUploadForm";
 import DeveloperAppsPanel from "@/components/DeveloperAppsPanel";
 import DeveloperStatsPanel from "@/components/DeveloperStatsPanel";
@@ -20,7 +21,7 @@ import SecurityQuestion from "@/components/SecurityQuestion";
 import ChangePasswordCard from "@/components/ChangePasswordCard";
 import ReferralCard from "@/components/ReferralCard";
 import { getReferralStats } from "@/lib/referral";
-import { getFollowCounts } from "@/lib/follows";
+import { getFollowCounts, getFollowers, getFollowing } from "@/lib/follows";
 import { getDeveloperContributionCount, DM_UNLOCK_THRESHOLD } from "@/lib/dm-eligibility";
 import type { AppRow } from "@/types/database";
 import { getQualifiedDownloads, grantProMaxIfEarned, proMaxPatch } from "@/lib/proMax";
@@ -98,56 +99,21 @@ export default async function ProfilePage() {
   }
 
   const plan = planFor(profile);
-  // שלוש הקריאות הבאות לא תלויות זו בזו - כולן צריכות רק את user.id, אז מריצים במקביל
+  // הקריאות הבאות לא תלויות זו בזו - כולן צריכות רק את user.id, אז מריצים במקביל
   // במקום בזו אחר זו. dmUnlocked מחושב מקומית מ-contributionCount וה-role שכבר יש לנו ב-profile,
   // בלי לקרוא שוב ל-isDmUnlocked (שהיה שואל מה-DB את אותו profile.role וסופר שוב contributionCount).
-  const [contributionCount, referralStats, followCounts] = await Promise.all([
+  const [contributionCount, referralStats, followCounts, followers, following] = await Promise.all([
     getDeveloperContributionCount(user.id),
     getReferralStats(user.id),
-    getFollowCounts(user.id)
+    getFollowCounts(user.id),
+    getFollowers(user.id),
+    getFollowing(user.id)
   ]);
   const dmUnlockedByRole = profile.role === "admin" || profile.is_moderator || profile.is_pro;
   const dmUnlocked = dmUnlockedByRole || contributionCount >= DM_UNLOCK_THRESHOLD;
 
-  return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-8">
-      {/* ---- כותרת / זהות ---- */}
-      <div className="card flex flex-col items-center gap-4 p-6 text-center sm:flex-row sm:items-center sm:text-right">
-        <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface2 ring-2 ring-border">
-          {avatarUrl ? (
-            <Image src={avatarUrl} alt={profile.username} fill sizes="80px" className="object-cover" />
-          ) : (
-            <UserIcon className="h-9 w-9 text-primary-light" />
-          )}
-        </div>
-        <div className="flex-1">
-          <h1 className="text-2xl font-black text-white">{profile.username}</h1>
-          <div className="mt-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm text-gray-400 sm:justify-start">
-            <span className="inline-flex items-center gap-1 text-gold">
-              <Coins className="h-4 w-4" /> {(profile.points ?? 0).toLocaleString("he-IL")} מוניטין
-            </span>
-            <span><b className="text-white">{followCounts.followers.toLocaleString("he-IL")}</b> עוקבים</span>
-            <span><b className="text-white">{followCounts.following.toLocaleString("he-IL")}</b> עוקב/ת אחרי</span>
-          </div>
-        </div>
-        <div className="flex shrink-0 flex-col gap-2">
-          {isDeveloper && (
-            <Link href="/cli" className="btn-primary text-sm">
-              <Terminal className="h-4 w-4" /> העלאה מהמחשב
-            </Link>
-          )}
-          <Link href={`/users/${user.id}`} className="btn-ghost text-sm">
-            <ExternalLink className="h-4 w-4" /> הפרופיל הציבורי
-          </Link>
-        </div>
-      </div>
-
-      {/* ---- המסלול העסקי (מנהל בלבד עד לשחרור) ---- */}
-      {businessVisible && <BusinessEntry isDeveloper={isDeveloper} isBusiness={!!profile.is_business} isProMax={!!profile.is_pro_max || profile.role === "admin"} />}
-
-      {/* ---- PRO MAX בתרומה של 5$ (לכל מי שאין לו PRO MAX) ---- */}
-      {!profile.is_pro_max && <ProMaxBuyBox />}
-
+  const tabs: ProfileTab[] = [
+    { id: "main", label: "ראשי", icon: <LayoutDashboard className="h-4 w-4" />, content: (<>
       {/* ---- ג'וקר (אם קיים) ---- */}
       {profile.size_override_mb && (
         <div className="card flex w-full items-center gap-4 border border-gold/40 bg-gold/5 p-6">
@@ -165,6 +131,9 @@ export default async function ProfilePage() {
           </div>
         </div>
       )}
+
+      {/* ---- המסלול העסקי (מנהל בלבד עד לשחרור) ---- */}
+      {businessVisible && <BusinessEntry isDeveloper={isDeveloper} isBusiness={!!profile.is_business} isProMax={!!profile.is_pro_max || profile.role === "admin"} />}
 
       {/* ---- אזור מפתח ---- */}
       {isDeveloper ? (
@@ -208,49 +177,9 @@ export default async function ProfilePage() {
         </section>
       )}
 
-      {isDeveloper && (
-        <section className="flex flex-col gap-3">
-          <SectionHeader title="סטטיסטיקות הורדות" hint="הורדות לפי גרסה, משתמשים ייחודיים ומגמה ב-30 הימים האחרונים" />
-          <DeveloperStatsPanel
-            apps={apps.map((a) => ({ id: a.id, name: a.name, version: a.version, downloads_count: a.downloads_count, status: a.status, icon_key: a.icon_key }))}
-          />
-        </section>
-      )}
+      {/* ---- PRO MAX בתרומה של 5$ (לכל מי שאין לו PRO MAX) ---- */}
+      {!profile.is_pro_max && <ProMaxBuyBox />}
 
-      {/* ---- פרטים אישיים ---- */}
-      <section className="flex flex-col gap-3">
-        <SectionHeader title="הפרטים שלי" hint="תמונה, תגיות, וחיבור לפרופיל מתמחים טופ - מה שאחרים רואים עליכם" />
-        <div className="card w-full p-6 sm:p-8">
-          <AvatarUploadForm currentAvatarUrl={avatarUrl} username={profile.username} />
-        </div>
-        <ProfileTagsEditor
-          initialNotes={profile.notes}
-          initialDisplayEmail={profile.display_email}
-          initialShowEmailTag={profile.show_email_tag}
-        />
-        <MitmachimConnect initialUrl={profile.mitmachim_url ?? null} />
-      </section>
-
-      {/* ---- אבטחה ---- */}
-      <section className="flex flex-col gap-3">
-        <SectionHeader title="אבטחה" hint="שינוי סיסמה ושאלת אבטחה לאיפוס עצמאי אם תשכחו" />
-        <ChangePasswordCard />
-        <SecurityQuestion />
-      </section>
-
-      {/* ---- הזמנת חברים ---- */}
-      <section id="referrals" className="flex scroll-mt-24 flex-col gap-3">
-        <SectionHeader title="הזמנת חברים" hint="כל חבר שנרשם דרך הקישור שלכם = מוניטין וקרדיט העלאה" />
-        <ReferralCard username={profile.username} stats={referralStats} />
-      </section>
-
-      {/* ---- התראות ---- */}
-      <section id="notifications" className="flex scroll-mt-24 flex-col gap-3">
-        <SectionHeader title="התראות" hint="עדכונים על אפליקציות, גרסאות, בקשות קהילה ועוד" />
-        <NotificationsManager />
-      </section>
-
-      {/* ---- צ'אט ---- */}
       <section className="flex flex-col gap-3">
         <SectionHeader title="צ'אט עם משתמשים" />
         <div className="card flex w-full flex-col gap-4 p-6">
@@ -285,6 +214,87 @@ export default async function ProfilePage() {
           )}
         </div>
       </section>
+</>) },
+    ...(isDeveloper ? [{ id: "stats", label: "סטטיסטיקות", icon: <BarChart3 className="h-4 w-4" />, content: (<>
+<section className="flex flex-col gap-3">
+          <SectionHeader title="סטטיסטיקות הורדות" hint="הורדות לפי גרסה, משתמשים ייחודיים ומגמה ב-30 הימים האחרונים" />
+          <DeveloperStatsPanel
+            apps={apps.map((a) => ({ id: a.id, name: a.name, version: a.version, downloads_count: a.downloads_count, status: a.status, icon_key: a.icon_key }))}
+          />
+</section>
+</>) }] : []),
+    { id: "details", label: "הפרטים שלי", icon: <UserIcon className="h-4 w-4" />, content: (<>
+      <section className="flex flex-col gap-3">
+        <SectionHeader title="הפרטים שלי" hint="תמונה, תגיות, וחיבור לפרופיל מתמחים טופ - מה שאחרים רואים עליכם" />
+        <div className="card w-full p-6 sm:p-8">
+          <AvatarUploadForm currentAvatarUrl={avatarUrl} username={profile.username} />
+        </div>
+        <ProfileTagsEditor
+          initialNotes={profile.notes}
+          initialDisplayEmail={profile.display_email}
+          initialShowEmailTag={profile.show_email_tag}
+        />
+        <MitmachimConnect initialUrl={profile.mitmachim_url ?? null} />
+      </section>
+</>) },
+    { id: "notifications", label: "התראות", icon: <Bell className="h-4 w-4" />, content: (<>
+      <section className="flex flex-col gap-3">
+        <SectionHeader title="התראות" hint="עדכונים על אפליקציות, גרסאות, בקשות קהילה ועוד" />
+        <NotificationsManager />
+      </section>
+</>) },
+    { id: "referrals", label: "הזמנת חברים", icon: <Gift className="h-4 w-4" />, content: (<>
+      <section className="flex flex-col gap-3">
+        <SectionHeader title="הזמנת חברים" hint="כל חבר שנרשם דרך הקישור שלכם = מוניטין וקרדיט העלאה" />
+        <ReferralCard username={profile.username} stats={referralStats} />
+      </section>
+</>) },
+    { id: "security", label: "אבטחה", icon: <ShieldCheck className="h-4 w-4" />, content: (<>
+      <section className="flex flex-col gap-3">
+        <SectionHeader title="אבטחה" hint="שינוי סיסמה ושאלת אבטחה לאיפוס עצמאי אם תשכחו" />
+        <ChangePasswordCard />
+        <SecurityQuestion />
+      </section>
+</>) },
+  ];
+
+  return (
+    <div className="mx-auto flex max-w-5xl flex-col gap-6">
+      <ProfileHeader
+        username={profile.username}
+        avatarUrl={avatarUrl}
+        role={profile.role}
+        isModerator={profile.is_moderator}
+        isPro={profile.is_pro}
+        isProMax={profile.is_pro_max}
+        meta={<span className="inline-flex items-center gap-1.5"><Calendar className="h-4 w-4" /> באתר מאז {new Date(profile.created_at).toLocaleDateString("he-IL")}</span>}
+        actions={
+          <>
+            {isDeveloper && (
+              <Link href="/cli" className="btn-primary text-sm">
+                <Terminal className="h-4 w-4" /> העלאה מהמחשב
+              </Link>
+            )}
+            <Link href={`/users/${user.id}`} className="btn-ghost text-sm">
+              <ExternalLink className="h-4 w-4" /> הפרופיל הציבורי
+            </Link>
+          </>
+        }
+        stats={[
+          { label: "מוניטין", value: profile.points ?? 0 },
+          ...(isDeveloper
+            ? [
+                { label: "אפליקציות", value: apps.length },
+                { label: "הורדות", value: apps.reduce((n, a) => n + (a.downloads_count ?? 0), 0) }
+              ]
+            : [])
+        ]}
+        followersCount={followCounts.followers}
+        followingCount={followCounts.following}
+        followers={followers}
+        following={following}
+      />
+      <ProfileTabs tabs={tabs} />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { User as UserIcon, ShieldCheck, Package, Calendar, Clock, StickyNote, Mail, MessagesSquare, Coins } from "lucide-react";
+import { Package, Calendar, Clock, StickyNote, Mail, MessagesSquare, Settings } from "lucide-react";
 import { getPublicUserDetail } from "@/lib/users-data";
 import { parseMitmachimUrl } from "@/lib/mitmachim";
 import { getIconUrl } from "@/lib/apps-data";
@@ -14,8 +14,7 @@ import { appPath } from "@/lib/appPath";
 import DmButton from "@/components/DmButton";
 import NotifyButton from "@/components/NotifyButton";
 import FollowButton from "@/components/FollowButton";
-import FollowLists from "@/components/FollowLists";
-import { PlanBadge } from "@/components/PlanBadge";
+import ProfileHeader from "@/components/profile/ProfileHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -64,52 +63,60 @@ export default async function PublicUserPage({ params }: { params: { id: string 
   // האם הצופה כבר רשום להתראות מהמפתח הזה
   const followsDeveloper = followsDeveloperCount > 0;
 
+  const hasAbout = !!(user.notes || user.displayEmail || user.mitmachimUrl);
+
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-6">
-      <div className="card p-8 text-center">
-        <div className="relative mx-auto mb-4 flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-surface2 ring-2 ring-border">
-          {user.avatarUrl ? (
-            <Image src={user.avatarUrl} alt={user.username} fill sizes="96px" className="object-cover" />
-          ) : (
-            <UserIcon className="h-10 w-10 text-primary-light" />
-          )}
-        </div>
-        <h1 className="text-2xl font-black text-white">{user.username}</h1>
-        <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-          {user.role === "admin" && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-red-500/15 px-3 py-1 text-xs font-bold text-red-400">מנהל</span>
-          )}
-          {user.is_moderator && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-3 py-1 text-xs font-bold text-primary-light"><ShieldCheck className="h-3.5 w-3.5" /> צוות פיקוח</span>
-          )}
-          {isDeveloper && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-3 py-1 text-xs font-bold text-accent"><Package className="h-3.5 w-3.5" /> מפתח</span>
-          )}
-          <PlanBadge isPro={user.is_pro} isProMax={user.is_pro_max} />
-          <span className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-3 py-1 text-xs font-bold text-gold">
-            <Coins className="h-3.5 w-3.5" /> {user.points.toLocaleString("he-IL")} מוניטין
-          </span>
-        </div>
+    <div className="mx-auto flex max-w-5xl flex-col gap-6">
+      <ProfileHeader
+        username={user.username}
+        avatarUrl={user.avatarUrl}
+        role={user.role}
+        isModerator={user.is_moderator}
+        isPro={user.is_pro}
+        isProMax={user.is_pro_max}
+        meta={
+          <>
+            <span className="inline-flex items-center gap-1.5"><Clock className="h-4 w-4" /> {timeAgoLabel(user.lastSeenAt)}</span>
+            <span className="inline-flex items-center gap-1.5"><Calendar className="h-4 w-4" /> באתר מאז {new Date(user.createdAt).toLocaleDateString("he-IL")}</span>
+          </>
+        }
+        actions={
+          isSelf ? (
+            <Link href="/profile" className="btn-ghost text-sm"><Settings className="h-4 w-4" /> ניהול הפרופיל</Link>
+          ) : viewer ? (
+            <>
+              <FollowButton targetUserId={user.id} initialFollowing={viewerFollows} />
+              {canOpenDm && <DmButton targetUserId={user.id} />}
+              {isDeveloper && (
+                <NotifyButton type="developer" targetId={user.id} label="קבל התראות מהמפתח הזה" subscribed={followsDeveloper} />
+              )}
+            </>
+          ) : null
+        }
+        stats={[
+          { label: "מוניטין", value: user.points },
+          ...(isDeveloper
+            ? [
+                { label: "אפליקציות", value: user.apps.length },
+                { label: "הורדות", value: user.apps.reduce((n, a) => n + (a.downloads_count ?? 0), 0) }
+              ]
+            : [])
+        ]}
+        followersCount={followCounts.followers}
+        followingCount={followCounts.following}
+        followers={followers}
+        following={following}
+      />
 
-        <FollowLists
-          followersCount={followCounts.followers}
-          followingCount={followCounts.following}
-          followers={followers}
-          following={following}
-        />
-
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-4 text-xs text-gray-500">
-          <span className="inline-flex items-center gap-1"><Calendar className="h-3.5 w-3.5" /> הצטרפ/ה ב-{new Date(user.createdAt).toLocaleDateString("he-IL")}</span>
-          <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> {timeAgoLabel(user.lastSeenAt)}</span>
-        </div>
-
-        {(user.notes || user.displayEmail || user.mitmachimUrl) && (
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+      <div className={hasAbout && isDeveloper ? "grid grid-cols-1 items-start gap-6 md:grid-cols-[17rem_minmax(0,1fr)]" : "flex flex-col gap-6"}>
+        {hasAbout && (
+          <aside className="card flex flex-col gap-3 p-5">
+            <h2 className="text-lg font-black text-white">אודות</h2>
             {user.notes && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-surface2 px-3 py-1.5 text-xs text-gray-300"><StickyNote className="h-3.5 w-3.5 text-primary-light" /> {user.notes}</span>
+              <p className="flex items-start gap-2.5 text-sm text-gray-300"><StickyNote className="mt-0.5 h-4 w-4 shrink-0 text-primary-light" /> <span className="min-w-0 break-words">{user.notes}</span></p>
             )}
             {user.displayEmail && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-surface2 px-3 py-1.5 text-xs text-gray-300"><Mail className="h-3.5 w-3.5 text-primary-light" /> {user.displayEmail}</span>
+              <p className="flex items-start gap-2.5 text-sm text-gray-300"><Mail className="mt-0.5 h-4 w-4 shrink-0 text-primary-light" /> <span className="min-w-0 break-all">{user.displayEmail}</span></p>
             )}
             {user.mitmachimUrl && (() => {
               const handle = parseMitmachimUrl(user.mitmachimUrl).handle;
@@ -118,33 +125,22 @@ export default async function PublicUserPage({ params }: { params: { id: string 
                   href={user.mitmachimUrl}
                   target="_blank"
                   rel="noopener noreferrer nofollow"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary-light transition hover:bg-primary/20"
+                  className="inline-flex items-center gap-1.5 self-start rounded-full border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary-light transition hover:bg-primary/20"
                 >
                   <MessagesSquare className="h-3.5 w-3.5" /> מתמחים טופ{handle ? `: @${handle}` : ""}
                 </a>
               );
             })()}
-          </div>
+          </aside>
         )}
 
-        {viewer && !isSelf && (
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-            <FollowButton targetUserId={user.id} initialFollowing={viewerFollows} />
-            {canOpenDm && <DmButton targetUserId={user.id} />}
-            {isDeveloper && (
-              <NotifyButton type="developer" targetId={user.id} label="קבל התראות מהמפתח הזה" subscribed={followsDeveloper} />
-            )}
-          </div>
-        )}
-      </div>
-
-      {isDeveloper && (
-        <div className="flex flex-col gap-3">
-          <h2 className="text-lg font-bold">אפליקציות ותוכנות שפורסמו ({appsWithIcons.length})</h2>
+        {isDeveloper && (
+          <section className="flex min-w-0 flex-col gap-3">
+            <h2 className="text-lg font-black text-white">אפליקציות ותוכנות</h2>
           {appsWithIcons.length === 0 ? (
             <div className="card p-8 text-center text-gray-500">עדיין לא פורסמו אפליקציות או תוכנות מהמפתח הזה.</div>
           ) : (
-            appsWithIcons.map(({ app, iconUrl }) => (
+            <div className="flex flex-col gap-3">{appsWithIcons.map(({ app, iconUrl }) => (
               <Link key={app.id} href={appPath(app)} className="card flex items-center gap-4 p-4 transition hover:ring-1 hover:ring-primary/40">
                 <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-surface2 ring-1 ring-border">
                   {iconUrl ? (
@@ -161,10 +157,11 @@ export default async function PublicUserPage({ params }: { params: { id: string 
                   <p className="text-xs text-gray-500">גרסה {app.version} · {app.downloads_count.toLocaleString("he-IL")} הורדות</p>
                 </div>
               </Link>
-            ))
+            ))}</div>
           )}
-        </div>
-      )}
+          </section>
+        )}
+      </div>
     </div>
   );
 }

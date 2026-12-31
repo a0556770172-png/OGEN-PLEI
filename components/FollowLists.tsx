@@ -5,12 +5,15 @@ import Image from "next/image";
 import { User as UserIcon, ChevronDown } from "lucide-react";
 import type { FollowUserRow } from "@/lib/follows";
 
+// שורת הנתונים של הפרופיל. לחיצה על עוקבים/נעקבים פותחת את הרשימה.
 export default function FollowLists({
+  stats,
   followersCount,
   followingCount,
   followers,
   following
 }: {
+  stats: { label: string; value: number }[];
   followersCount: number;
   followingCount: number;
   followers: FollowUserRow[];
@@ -21,37 +24,42 @@ export default function FollowLists({
   const list = open === "followers" ? followers : open === "following" ? following : [];
   const total = open === "followers" ? followersCount : followingCount;
 
+  const cell = "flex flex-1 basis-24 flex-col items-center gap-0.5 px-3 py-3.5";
+  const number = "text-xl font-black text-white";
+  const toggles = [
+    { key: "followers" as const, label: "עוקבים", count: followersCount },
+    { key: "following" as const, label: "נעקבים", count: followingCount }
+  ];
+
   return (
-    <div className="mt-3">
-      <div className="flex flex-wrap items-center justify-center gap-4 text-sm">
-        <button
-          onClick={() => setOpen(open === "followers" ? null : "followers")}
-          disabled={followersCount === 0}
-          className={`inline-flex items-center gap-1 text-gray-300 transition ${
-            followersCount ? "hover:text-white" : "cursor-default opacity-70"
-          }`}
-        >
-          <b className="text-white">{followersCount.toLocaleString("he-IL")}</b> עוקבים
-          {followersCount > 0 && (
-            <ChevronDown className={`h-3.5 w-3.5 transition ${open === "followers" ? "rotate-180" : ""}`} />
-          )}
-        </button>
-        <button
-          onClick={() => setOpen(open === "following" ? null : "following")}
-          disabled={followingCount === 0}
-          className={`inline-flex items-center gap-1 text-gray-300 transition ${
-            followingCount ? "hover:text-white" : "cursor-default opacity-70"
-          }`}
-        >
-          <b className="text-white">{followingCount.toLocaleString("he-IL")}</b> עוקב/ת אחרי
-          {followingCount > 0 && (
-            <ChevronDown className={`h-3.5 w-3.5 transition ${open === "following" ? "rotate-180" : ""}`} />
-          )}
-        </button>
+    <div className="border-t border-border">
+      <div className="flex flex-wrap">
+        {stats.map((s) => (
+          <div key={s.label} className={cell}>
+            <span className={number}>{s.value.toLocaleString("he-IL")}</span>
+            <span className="text-xs text-gray-400">{s.label}</span>
+          </div>
+        ))}
+        {toggles.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setOpen(open === t.key ? null : t.key)}
+            disabled={t.count === 0}
+            aria-expanded={open === t.key}
+            className={`${cell} transition enabled:hover:bg-surface2 ${open === t.key ? "bg-surface2" : ""}`}
+          >
+            <span className={number}>{t.count.toLocaleString("he-IL")}</span>
+            <span className="inline-flex items-center gap-1 text-xs text-gray-400">
+              {t.label}
+              {t.count > 0 && <ChevronDown className={`h-3.5 w-3.5 transition ${open === t.key ? "rotate-180" : ""}`} />}
+            </span>
+          </button>
+        ))}
       </div>
 
       {open && (
-        <div className="mt-3 flex flex-col gap-1.5 rounded-xl border border-border bg-surface2/40 p-2 text-right">
+        <div className="grid max-h-80 grid-cols-1 gap-1 overflow-y-auto border-t border-border p-3 text-right sm:grid-cols-2 md:grid-cols-3">
           {list.map((u) => (
             <Link
               key={u.id}
