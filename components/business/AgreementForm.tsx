@@ -3,10 +3,10 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, PenLine } from "lucide-react";
 import SignaturePad from "./SignaturePad";
-import { AGREEMENT, AGREEMENT_VERSION } from "@/lib/business/agreement";
+import type { Clause } from "@/lib/business/agreement";
 
 // ההסכם: אישור נפרד לכל סעיף, שם מלא, PayPal וחתימה אישית. אין "אשר הכל" בכוונה.
-export default function AgreementForm({ initialPaypal = "" }: { initialPaypal?: string }) {
+export default function AgreementForm({ version, clauses, initialPaypal = "" }: { version: number; clauses: Clause[]; initialPaypal?: string }) {
   const router = useRouter();
   const [accepted, setAccepted] = useState<Set<string>>(new Set());
   const [fullName, setFullName] = useState("");
@@ -15,7 +15,7 @@ export default function AgreementForm({ initialPaypal = "" }: { initialPaypal?: 
   const [signature, setSignature] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const left = AGREEMENT.length - accepted.size;
+  const left = clauses.length - accepted.size;
 
   function toggle(id: string) {
     setAccepted((prev) => {
@@ -34,7 +34,7 @@ export default function AgreementForm({ initialPaypal = "" }: { initialPaypal?: 
     const res = await fetch("/api/business/enable", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ version: AGREEMENT_VERSION, accepted: [...accepted], fullName, phone, paypalEmail, signature })
+      body: JSON.stringify({ version, accepted: [...accepted], fullName, phone, paypalEmail, signature })
     }).catch(() => null);
     if (res?.ok) {
       router.refresh();
@@ -52,12 +52,12 @@ export default function AgreementForm({ initialPaypal = "" }: { initialPaypal?: 
         <p className="mt-1 text-sm text-gray-400">קראו כל סעיף וסמנו שאתם מסכימים לו. רק אחרי אישור כל הסעיפים וחתימה אישית ייפתח החשבון.</p>
       </div>
       <ol className="flex flex-col gap-3">
-        {AGREEMENT.map((c, i) => {
+        {clauses.map((c, i) => {
           const on = accepted.has(c.id);
           return (
             <li key={c.id} className={`rounded-xl border p-4 transition ${on ? "border-accent/50 bg-accent/5" : "border-border bg-surface2"}`}>
               <h3 className="font-bold text-white">{i + 1}. {c.title}</h3>
-              <p className="mt-1 text-sm leading-relaxed text-gray-300">{c.text}</p>
+              <p className="mt-1 text-sm leading-relaxed whitespace-pre-line text-gray-300">{c.text}</p>
               <label className="mt-3 inline-flex cursor-pointer items-center gap-2 text-sm font-bold text-white">
                 <input type="checkbox" checked={on} onChange={() => toggle(c.id)} className="h-5 w-5 accent-primary" />
                 קראתי ואני מסכים לסעיף {i + 1}

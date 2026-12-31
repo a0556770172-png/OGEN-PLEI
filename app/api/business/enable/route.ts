@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { requireProfile } from "@/lib/auth-helpers";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { businessTrackReleased, isBusinessTrackVisible } from "@/lib/businessTrack";
-import { AGREEMENT, AGREEMENT_VERSION, agreementText } from "@/lib/business/agreement";
+import { agreementText } from "@/lib/business/agreement";
+import { getCurrentAgreement } from "@/lib/business/agreementStore";
 import { canOpenBusiness, hasSignedAgreement } from "@/lib/business/account";
 import { cleanEmail, cleanPhone, cleanText } from "@/lib/business/validate";
 
@@ -24,11 +25,13 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json().catch(() => ({}));
-  if (body.version !== AGREEMENT_VERSION) {
+  const agreement = await getCurrentAgreement().catch(() => null);
+  if (!agreement) return NextResponse.json({ error: "טעינת ההסכם נכשלה, נסו שוב" }, { status: 500 });
+  if (body.version !== agreement.version) {
     return NextResponse.json({ error: "ההסכם התעדכן - רעננו את הדף וקראו את הנוסח החדש" }, { status: 409 });
   }
   const accepted = new Set(Array.isArray(body.accepted) ? body.accepted : []);
-  if (!AGREEMENT.every((c) => accepted.has(c.id))) return NextResponse.json({ error: "יש לאשר כל סעיף בהסכם" }, { status: 400 });
+  if (!agreement.clauses.every((c) => accepted.has(c.id))) return NextResponse.json({ error: "יש לאשר כל סעיף בהסכם" }, { status: 400 });
 
   const fullName = cleanText(body.fullName, 100).replace(/\s+/g, " ");
   if (!/^[\p{L}'"׳״-]+(?: [\p{L}'"׳״-]+)+$/u.test(fullName)) {
@@ -48,12 +51,12 @@ export async function POST(request: Request) {
     const { error } = await admin.from("business_agreements").insert({
       profile_id: user.id,
       username: profile.username,
-      version: AGREEMENT_VERSION,
+      version: agreement.version,
       full_name: fullName,
       phone,
       signature_png: signature,
-      accepted_clauses: AGREEMENT.map((c) => c.id),
-      agreement_text: agreementText(),
+      accepted_clauses: agreement.clauses.map((c) => c.id),
+      agreement_text: agreementText(agreement.version, agreement.clauses),
       ip: (request.headers.get("x-real-ip") || request.headers.get("x-forwarded-for")?.split(",")[0] || "").trim().slice(0, 60) || null,
       user_agent: (request.headers.get("user-agent") || "").slice(0, 300) || null
     });

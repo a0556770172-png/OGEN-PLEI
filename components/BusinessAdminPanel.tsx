@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { usd } from "@/lib/payments/split";
 import { PAYMENTS } from "@/lib/constants";
+import AgreementEditor from "@/components/business/AgreementEditor";
 import { copyText } from "@/lib/business/clipboard";
 
 type Developer = { profileId: string; username: string; phone: string | null; paypalEmail: string | null; method: string; sales: number; gross: number; fees: number; site: number; paidOut: number; balance: number };
@@ -155,6 +156,7 @@ export default function BusinessAdminPanel({ released }: { released: boolean }) 
           </Section>
         </>
       )}
+      <AgreementEditor />
       {settings && <SettingsForm initial={settings} onSaved={load} />}
     </div>
   );

@@ -1,7 +1,7 @@
 import { PAYMENTS } from "@/lib/constants";
 
 // הסכם המסלול העסקי. כל סעיף מאושר בנפרד, ובסוף שם מלא וחתימה אישית.
-// שינוי מהותי בנוסח = להעלות את AGREEMENT_VERSION, ואז כל בעל חשבון עסקי יתבקש לחתום מחדש.
+// זה הנוסח ההתחלתי. אחרי שהמנהל שומר נוסח בלוח, הנוסח השמור קובע (lib/business/agreementStore.ts).
 export const AGREEMENT_VERSION = 2;
 
 export type Clause = { id: string; title: string; text: string };
@@ -88,6 +88,6 @@ export const AGREEMENT: Clause[] = [
   }
 ];
 
-export function agreementText(): string {
-  return `הסכם המסלול העסקי - עוגן פליי (גרסה ${AGREEMENT_VERSION})\n\n` + AGREEMENT.map((c, i) => `${i + 1}. ${c.title}\n${c.text}`).join("\n\n");
+export function agreementText(version: number, clauses: Clause[]): string {
+  return `הסכם המסלול העסקי - עוגן פליי (גרסה ${version})\n\n` + clauses.map((c, i) => `${i + 1}. ${c.title}\n${c.text}`).join("\n\n");
 }

@@ -5,6 +5,7 @@ import { getCurrentProfile } from "@/lib/profile";
 import { businessTrackReleased, isBusinessTrackVisible } from "@/lib/businessTrack";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { fetchAll } from "@/lib/fetchAll";
+import { getCurrentAgreement } from "@/lib/business/agreementStore";
 import { canOpenBusiness, hasSignedAgreement } from "@/lib/business/account";
 import { getBusinessSettings } from "@/lib/business/settings";
 import BusinessLanding from "@/components/business/BusinessLanding";
@@ -49,9 +50,10 @@ export default async function BusinessPage() {
   const { data: account } = await admin.from("business_accounts").select("paypal_email, payout_method").eq("profile_id", user.id).maybeSingle();
 
   if (!signed) {
+    const agreement = await getCurrentAgreement();
     return (
       <BusinessLanding {...fee}>
-        <AgreementForm initialPaypal={account?.paypal_email ?? ""} />
+        <AgreementForm version={agreement.version} clauses={agreement.clauses} initialPaypal={account?.paypal_email ?? ""} />
       </BusinessLanding>
     );
   }
