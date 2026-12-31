@@ -93,7 +93,7 @@ export default function AdminDashboardClient({
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const wanted = params.get("tab") as TabKey | null;
-    if (wanted && ["tickets", "council", "review", "duplicates", "community", "teamApps", "staffAlerts"].includes(wanted)) setTab(wanted);
+    if (wanted && ["tickets", "council", "review", "duplicates", "community", "teamApps", "staffAlerts", "business"].includes(wanted)) setTab(wanted);
   }, []);
 
   const pendingBanAppealsCount = banAppeals.filter((a) => a.status === "pending").length;

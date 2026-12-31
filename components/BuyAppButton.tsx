@@ -15,6 +15,7 @@ export default function BuyAppButton({
   appId,
   priceCents,
   deliveryType,
+  frozen = false,
   canDownload = false,
   download,
   extra
@@ -22,6 +23,8 @@ export default function BuyAppButton({
   appId: string;
   priceCents: number;
   deliveryType: "file" | "key" | "contact";
+  // הוקפאה ע"י המנהל - אי אפשר לקנות עד לבירור
+  frozen?: boolean;
   // בעלים או צוות - רואים את ההורדה גם בלי לקנות
   canDownload?: boolean;
   download: React.ReactNode;
@@ -83,12 +86,13 @@ export default function BuyAppButton({
     setWentToPay(true);
   }
 
-  const showDownload = canDownload || !!purchase?.isOwner || paid || deliveryType !== "file";
+  const showDownload = canDownload || !!purchase?.isOwner || paid || (deliveryType !== "file" && !frozen);
 
   return (
     <div className="flex w-full flex-col items-center gap-3 sm:items-start">
       <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-        {!paid && (
+        {!paid && frozen && <p className="text-sm font-bold text-gold">המכירה מוקפאת כרגע</p>}
+        {!paid && !frozen && (
           <button onClick={start} disabled={busy} className="biz-btn">
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShoppingCart className="h-4 w-4" />}
             {deliveryType === "file" ? "קנייה" : "קניית הפעלה"} <span dir="ltr">{usd(priceCents)}</span>

@@ -57,7 +57,7 @@ export default async function BusinessPage() {
   }
 
   const [{ data: apps }, { data: ledger }, { data: orders }] = await Promise.all([
-    admin.from("apps").select("id, name, status, review_note, price_cents, delivery_type, app_secrets(contact, instructions)").eq("developer_id", user.id).not("price_cents", "is", null).neq("status", "archived").order("created_at", { ascending: false }),
+    admin.from("apps").select("id, name, status, review_note, price_cents, delivery_type, sales_frozen_at, app_secrets(contact, instructions)").eq("developer_id", user.id).not("price_cents", "is", null).neq("status", "archived").order("created_at", { ascending: false }),
     fetchAll<LedgerRow>((from, to) => admin.from("earnings_ledger").select("kind, amount_cents, created_at").eq("profile_id", user.id).order("created_at", { ascending: false }).order("id").range(from, to)),
     fetchAll<{ app_id: string; developer_pool_cents: number | null }>((from, to) => admin.from("orders").select("app_id, developer_pool_cents").eq("developer_id", user.id).eq("status", "paid").order("id").range(from, to))
   ]);
@@ -72,7 +72,7 @@ export default async function BusinessPage() {
       const secret = Array.isArray(a.app_secrets) ? a.app_secrets[0] : a.app_secrets;
       const [free, used] = a.delivery_type === "key" ? await Promise.all([count(a.id, false), count(a.id, true)]) : [{ count: 0 }, { count: 0 }];
       return {
-        id: a.id, name: a.name, status: a.status, reviewNote: a.review_note, priceCents: a.price_cents, delivery: a.delivery_type,
+        id: a.id, name: a.name, status: a.status, frozen: !!a.sales_frozen_at, reviewNote: a.review_note, priceCents: a.price_cents, delivery: a.delivery_type,
         sales: mine.length, earnedCents: mine.reduce((s, o) => s + (o.developer_pool_cents ?? 0), 0),
         freeKeys: free.count ?? 0, usedKeys: used.count ?? 0, contact: secret?.contact ?? "", instructions: secret?.instructions ?? ""
       };

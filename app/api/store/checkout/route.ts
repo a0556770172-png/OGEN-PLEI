@@ -23,9 +23,10 @@ export async function POST(request: Request) {
   if (!appId) return NextResponse.json({ error: "חסר מזהה אפליקציה" }, { status: 400 });
 
   const admin = createAdminSupabase();
-  const { data: app } = await admin.from("apps").select("id, developer_id, partner_id, status, price_cents, delivery_type, download_paused, download_paused_until").eq("id", appId).single();
+  const { data: app } = await admin.from("apps").select("id, developer_id, partner_id, status, price_cents, delivery_type, download_paused, download_paused_until, sales_frozen_at").eq("id", appId).single();
   if (!app || app.price_cents == null) return NextResponse.json({ error: "האפליקציה לא נמצאה" }, { status: 404 });
   if (app.status !== "approved") return NextResponse.json({ error: "האפליקציה אינה זמינה לרכישה" }, { status: 403 });
+  if (app.sales_frozen_at) return NextResponse.json({ error: "המכירה של האפליקציה מוקפאת כרגע" }, { status: 409 });
   // המנהל יכול לקנות גם אפליקציה של עצמו - כדי לבדוק את תהליך הרכישה.
   if (isAppHolder(app, user.id) && profile.role !== "admin") return NextResponse.json({ error: "זו האפליקציה שלכם" }, { status: 400 });
   if (app.download_paused || (app.download_paused_until && new Date(app.download_paused_until).getTime() > Date.now())) {

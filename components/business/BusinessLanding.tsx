@@ -1,4 +1,4 @@
-import { Banknote, KeyRound, Megaphone, ShieldCheck, Store, Users } from "lucide-react";
+import { AlertTriangle, Banknote, KeyRound, Megaphone, ShieldCheck, Store, Users } from "lucide-react";
 import EarningsCalculator from "./EarningsCalculator";
 import { PAYMENTS } from "@/lib/constants";
 
@@ -22,6 +22,8 @@ export default function BusinessLanding({ feePercent, feeFixedCents, children }:
           אתם מפתחים, ואנחנו דואגים לכל השאר: מכירה, תשלום, מסירה ופרסום. {100 - PAYMENTS.siteSharePercent}% מהמחיר נשארים שלך, פחות עמלת התשלום.
         </p>
       </section>
+
+      <PaypalNotice />
 
       <section className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
         {BENEFITS.map((b) => (
@@ -49,11 +51,26 @@ export default function BusinessLanding({ feePercent, feeFixedCents, children }:
           <p className="mt-5 text-xs leading-relaxed text-gray-500">
             המחיר בין {PAYMENTS.minPriceCents / 100}$ ל-{PAYMENTS.maxPriceCents / 100}$. מומלץ 3$ ומעלה, כי בעמלת התשלום יש גם סכום קבוע קטן, ובמחיר נמוך היא תופסת אחוז קצת גבוה יותר.
             העברה בנקאית אפשרית רק במקרים מיוחדים, מ-{PAYMENTS.bankMinIls} ₪.
+            אפליקציה שלא נקנתה אפילו פעם אחת במשך {PAYMENTS.unsoldAlertDays} יום עלולה להיות מוקפאת עד לבירור.
           </p>
         </section>
       </div>
 
       {children}
     </div>
+  );
+}
+
+function PaypalNotice() {
+  return (
+    <section className="flex gap-4 rounded-2xl border border-gold/50 bg-gold/10 p-5">
+      <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-gold" />
+      <div>
+        <h2 className="text-lg font-black text-white">חשוב מאוד: צריך שיהיה לכם חשבון PayPal</h2>
+        <p className="mt-1 text-sm leading-relaxed text-gray-300">
+          לשם אנחנו מעבירים את הכסף שתרוויחו. אם אין לכם עדיין חשבון, פתחו אותו לפני החתימה על ההסכם, וודאו שהוא פעיל ויכול לקבל כסף.
+        </p>
+      </div>
+    </section>
   );
 }

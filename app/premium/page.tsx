@@ -2,7 +2,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCachedUser } from "@/lib/auth-cache";
 import { createAdminSupabase } from "@/lib/supabase/admin";
-import { onPremiumShelf } from "@/lib/payments/orders";
 import { businessTrackReleased, isBusinessTrackVisible } from "@/lib/businessTrack";
 import { usd } from "@/lib/payments/split";
 
@@ -22,13 +21,14 @@ export default async function PremiumPage() {
 
   const { data } = await admin
     .from("apps")
-    .select("id, name, short_description, price_cents, status, last_sale_at, reviewed_at, created_at, icon_key")
+    .select("id, name, short_description, price_cents")
     .not("price_cents", "is", null)
     .eq("status", "approved")
+    .is("sales_frozen_at", null)
     .order("last_sale_at", { ascending: false, nullsFirst: false })
     .limit(200);
 
-  const shelf = (data ?? []).filter((a) => onPremiumShelf(a));
+  const shelf = data ?? [];
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-8">

@@ -10,7 +10,7 @@ import { DELIVERY_LABEL, priceToCents } from "./PaidFields";
 import type { DeliveryType } from "@/lib/business/validate";
 
 export type BizApp = {
-  id: string; name: string; status: string; reviewNote: string | null; priceCents: number; delivery: DeliveryType;
+  id: string; name: string; status: string; frozen: boolean; reviewNote: string | null; priceCents: number; delivery: DeliveryType;
   sales: number; earnedCents: number; freeKeys: number; usedKeys: number; contact: string; instructions: string;
 };
 export type LedgerRow = { kind: string; amount_cents: number; created_at: string };
@@ -93,12 +93,17 @@ function AppRow({ app }: { app: BizApp }) {
     <article className="card overflow-hidden">
       <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full flex-wrap items-center gap-x-5 gap-y-1 p-5 text-right">
         <span className="min-w-0 flex-1 truncate text-lg font-bold text-white">{app.name}</span>
-        <span className={`text-sm font-bold ${app.status === "approved" ? "text-accent" : app.status === "rejected" ? "text-red-400" : "text-gold"}`}>{STATUS[app.status] ?? app.status}</span>
+        <span className={`text-sm font-bold ${app.status === "approved" && !app.frozen ? "text-accent" : app.status === "rejected" ? "text-red-400" : "text-gold"}`}>{app.frozen && app.status === "approved" ? "מוקפאת" : STATUS[app.status] ?? app.status}</span>
         <span className="text-sm text-gray-400" dir="ltr">{usd(app.priceCents)}</span>
         <span className="text-sm text-gray-400">{app.sales} מכירות, <span dir="ltr">{usd(app.earnedCents)}</span></span>
         <ChevronDown className={`h-5 w-5 text-gray-400 transition ${open ? "rotate-180" : ""}`} />
       </button>
       {app.status === "rejected" && app.reviewNote && <p className="px-5 pb-4 text-sm text-red-400">הסיבה: {app.reviewNote}</p>}
+      {app.frozen && (
+        <p className="px-5 pb-4 text-sm text-gold">
+          האפליקציה לא נקנתה {PAYMENTS.unsoldAlertDays} יום, ולכן המכירה מוקפאת עד לבירור. מי שכבר קנה ממשיך להשתמש כרגיל. <Link href="/support?business=1" className="underline">פנייה לצוות</Link>
+        </p>
+      )}
       {app.delivery === "key" && app.freeKeys <= 5 && (
         <p className="flex items-center gap-1.5 px-5 pb-4 text-sm text-gold"><AlertTriangle className="h-4 w-4" /> {app.freeKeys ? `נשארו ${app.freeKeys} מפתחות.` : "נגמרו המפתחות, והמכירה נעצרה."} הוסיפו מפתחות.</p>
       )}

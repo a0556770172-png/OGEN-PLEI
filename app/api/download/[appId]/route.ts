@@ -43,6 +43,10 @@ export async function POST(request: Request, { params }: { params: { appId: stri
     return NextResponse.json({ error: "האפליקציה אינה זמינה להורדה" }, { status: 403 });
   }
 
+  if (app.sales_frozen_at && !isOwnerOrStaff && !bought) {
+    return NextResponse.json({ error: "המכירה של האפליקציה מוקפאת כרגע" }, { status: 403 });
+  }
+
   // המפתח (או צוות) יכולים להוריד גם כשההורדה מושהית, כדי לבדוק את הקובץ - זה חוסם רק הורדות של אחרים
   if (!isOwnerOrStaff && !bought) {
     const pausedIndefinitely = app.download_paused;

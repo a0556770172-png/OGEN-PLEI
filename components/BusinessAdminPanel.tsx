@@ -7,14 +7,15 @@ import { usd } from "@/lib/payments/split";
 import { PAYMENTS } from "@/lib/constants";
 import { copyText } from "@/lib/business/clipboard";
 
-type Developer = { profileId: string; username: string; paypalEmail: string | null; method: string; sales: number; gross: number; fees: number; site: number; paidOut: number; balance: number };
+type Developer = { profileId: string; username: string; phone: string | null; paypalEmail: string | null; method: string; sales: number; gross: number; fees: number; site: number; paidOut: number; balance: number };
 type Order = { id: string; status: string; code: string | null; app: string; buyer: string; price: number; paid: number | null; fee: number | null; site: number | null; developer: number | null; at: string };
 type Overview = {
   developers: Developer[];
   orders: Order[];
   stuck: { id: string; code: string | null; amount: string | null; currency: string | null; from: string | null; status: string; at: string }[];
   ai: { id: string; app: string; appId: string | null; decision: string; reason: string | null; at: string }[];
-  agreements: { id: string; username: string; fullName: string; version: number; at: string }[];
+  unsold: { id: string; app: string; developer: string; lastSale: string | null; frozen: boolean }[];
+  agreements: { id: string; username: string; fullName: string; phone: string | null; version: number; at: string }[];
 };
 type Settings = { hasKey: boolean; keyHint: string | null; model: string; feePercent: number; feeFixedCents: number; usdIlsRate: number; smsConfigured: boolean };
 
@@ -73,10 +74,11 @@ export default function BusinessAdminPanel({ released }: { released: boolean }) 
           </dl>
 
           <Section title="כמה מגיע לכל מפתח" hint={`הסכום הוא אחרי ${PAYMENTS.siteSharePercent}% ועמלות. מעבירים בסביבות הראשון לחודש. ב-PayPal בחרו שהמקבל משלם את עמלת ההעברה, ואחרי ההעברה סמנו "שולם".`}>
-            <Table head={["מפתח", "PayPal", "מכירות", "שולם ע״י קונים", "עמלות", "לאתר", "כבר הועבר", "להעביר עכשיו", ""]} empty="אין עדיין מפתחים במסלול.">
+            <Table head={["מפתח", "טלפון", "PayPal", "מכירות", "שולם ע״י קונים", "עמלות", "לאתר", "כבר הועבר", "להעביר עכשיו", ""]} empty="אין עדיין מפתחים במסלול.">
               {data.developers.map((d) => (
                 <tr key={d.profileId} className="border-t border-border">
                   <Td strong>{d.username}</Td>
+                  <Td>{d.phone ? <a href={`tel:${d.phone}`} dir="ltr" className="hover:text-white">{d.phone}</a> : "—"}</Td>
                   <Td>{d.paypalEmail ? <button dir="ltr" title="העתקה" onClick={() => copyText(d.paypalEmail!)} className="hover:text-white">{d.paypalEmail}</button> : "—"}
                     {d.method === "bank" && <span className="block text-xs text-gold">ביקש העברה בנקאית{settings && (d.balance / 100) * settings.usdIlsRate < PAYMENTS.bankMinIls ? ` (מתחת ל-${PAYMENTS.bankMinIls} ₪)` : ""}</span>}</Td>
                   <Td>{d.sales}</Td><Td money={d.gross} /><Td money={d.fees} /><Td money={d.site} /><Td money={d.paidOut} />
@@ -120,6 +122,22 @@ export default function BusinessAdminPanel({ released }: { released: boolean }) 
             </Table>
           </Section>
 
+          {data.unsold.length > 0 && (
+            <Section title={`לא נקנו ${PAYMENTS.unsoldAlertDays} יום`} hint="ההחלטה שלך. אפליקציה מוקפאת לא מופיעה בחנות ואי אפשר לקנות אותה, ומי שכבר קנה ממשיך להשתמש. שום דבר לא מוקפא לבד.">
+              <Table head={["אפליקציה", "מפתח", "קנייה אחרונה", "מצב", ""]} empty="">
+                {data.unsold.map((u) => (
+                  <tr key={u.id} className="border-t border-border">
+                    <Td strong><a href={`/apps/${u.id}`} className="hover:underline">{u.app}</a></Td><Td>{u.developer}</Td><Td>{u.lastSale ? date(u.lastSale) : "אף פעם"}</Td><Td>{u.frozen ? "מוקפאת" : "למכירה"}</Td>
+                    <td className="whitespace-nowrap p-3">
+                      {!u.frozen && <><button disabled={busy} onClick={() => confirm(`להקפיא את "${u.app}"? היא תרד מהחנות, והמפתח יקבל התראה.`) && act("unsold", { appId: u.id, action: "freeze" })} className="btn-ghost text-xs">הקפאה</button>{" "}</>}
+                      <button disabled={busy} onClick={() => act("unsold", { appId: u.id, action: "keep" })} className="btn-ghost text-xs">{u.frozen ? "החזרה למכירה" : "עוד חודש"}</button>
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+            </Section>
+          )}
+
           <Section title="החלטות ה-AI">
             <Table head={["תאריך", "אפליקציה", "החלטה", "סיבה"]} empty="ה-AI עוד לא בדק אפליקציות.">
               {data.ai.map((r) => (
@@ -129,9 +147,9 @@ export default function BusinessAdminPanel({ released }: { released: boolean }) 
           </Section>
 
           <Section title="הסכמים חתומים">
-            <Table head={["תאריך", "משתמש", "שם מלא", ""]} empty="אף אחד עוד לא חתם.">
+            <Table head={["תאריך", "משתמש", "שם מלא", "טלפון", ""]} empty="אף אחד עוד לא חתם.">
               {data.agreements.map((g) => (
-                <tr key={g.id} className="border-t border-border"><Td>{date(g.at)}</Td><Td strong>{g.username}</Td><Td>{g.fullName}</Td><td className="p-3"><a href={`/api/admin/business/agreement/${g.id}`} target="_blank" className="text-sm text-primary-light hover:underline">צפייה בהסכם</a></td></tr>
+                <tr key={g.id} className="border-t border-border"><Td>{date(g.at)}</Td><Td strong>{g.username}</Td><Td>{g.fullName}</Td><Td>{g.phone ? <a href={`tel:${g.phone}`} dir="ltr" className="hover:text-white">{g.phone}</a> : "—"}</Td><td className="p-3"><a href={`/api/admin/business/agreement/${g.id}`} target="_blank" className="text-sm text-primary-light hover:underline">צפייה בהסכם</a></td></tr>
               ))}
             </Table>
           </Section>

@@ -16,7 +16,7 @@ export async function GET(request: Request) {
 
   const ids = await memo(`apps-search:${q}`, 30_000, async () => {
     const admin = createAdminSupabase();
-    let query = admin.from("apps").select("id").eq("status", "approved");
+    let query = admin.from("apps").select("id").eq("status", "approved").is("sales_frozen_at", null);
     if (!(await businessTrackReleased())) query = query.is("price_cents", null);
     const { data } = await query
       .or(`name.ilike.%${q}%,short_description.ilike.%${q}%,description_html.ilike.%${q}%`)

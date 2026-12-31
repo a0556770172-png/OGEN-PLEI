@@ -166,6 +166,7 @@ export async function getPublicUserDetail(id: string): Promise<PublicUserDetail 
     .eq("status", "approved");
   // עד לשחרור המסלול העסקי, אפליקציות בתשלום לא מוצגות בפרופיל הציבורי.
   if (!(await businessTrackReleased())) appsQuery = appsQuery.is("price_cents", null);
+  else appsQuery = appsQuery.is("sales_frozen_at", null);
   const { data: appsData } = await appsQuery.order("created_at", { ascending: false });
 
   return {

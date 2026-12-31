@@ -78,7 +78,7 @@ export function slimForCard(app: AppRow): AppRow {
 // (api/apps/[id]/description) והחיפוש בתוכנו נעשה בשרת (api/apps/search). התוצאה משותפת בין
 // גולשים ל-10 שניות.
 const LITE_COLUMNS =
-  "id, developer_id, partner_id, name, short_description, version, category, icon_key, file_name, file_key, file_size_bytes, min_android_version, status, downloads_count, platform_override, download_paused, download_paused_until, source, developer_name, offline_support, pinned, pinned_at, last_updated_at, published_at, created_at, updated_at, slug, screenshot_keys, video_key, package_name, price_cents, delivery_type";
+  "id, developer_id, partner_id, name, short_description, version, category, icon_key, file_name, file_key, file_size_bytes, min_android_version, status, downloads_count, platform_override, download_paused, download_paused_until, source, developer_name, offline_support, pinned, pinned_at, last_updated_at, published_at, created_at, updated_at, slug, screenshot_keys, video_key, package_name, price_cents, delivery_type, sales_frozen_at";
 
 // שאילתת השרת עצמה (admin) - התוצאה משותפת לכל הגולשים, ולכן לא תלויה בהרשאות של מי שפתח אותה
 // ראשון. נחשפים בה רק שדות ציבוריים (שם המפתח מוצג ממילא ברשימת המשתמשים).
@@ -100,7 +100,7 @@ export async function getApprovedAppsLite(): Promise<AppRow[]> {
     // עמידות: אם עמודה חסרה (מיגרציה שעוד לא רצה) - חוזרים לשליפה המלאה הישנה
     if (error) return getApprovedApps();
     // עד לשחרור המסלול העסקי, אפליקציות בתשלום לא מופיעות בחנות (המנהל רואה אותן ב-/premium וב-/business).
-    const visible = (await businessTrackReleased()) ? data : data.filter((a) => a.price_cents == null);
+    const visible = (await businessTrackReleased()) ? data.filter((a) => !a.sales_frozen_at) : data.filter((a) => a.price_cents == null);
     return visible.map((a) => ({ ...a, description_html: "" }));
   });
 }

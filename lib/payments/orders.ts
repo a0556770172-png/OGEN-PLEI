@@ -8,17 +8,6 @@ import { randomChunk } from "./kofi";
 
 const DAY = 24 * 60 * 60 * 1000;
 
-// האם אפליקציה נמצאת כרגע על מדף הפרימיום: בתשלום, מאושרת, ונמכרה (או אושרה) לאחרונה.
-// ירידה מהמדף לא מונעת רכישה מעמוד האפליקציה.
-export function onPremiumShelf(
-  app: { price_cents?: number | null; status: string; last_sale_at?: string | null; reviewed_at?: string | null; created_at: string },
-  now = Date.now()
-): boolean {
-  if (app.price_cents == null || app.status !== "approved") return false;
-  const anchor = app.last_sale_at ?? app.reviewed_at ?? app.created_at;
-  return new Date(anchor).getTime() >= now - PAYMENTS.premiumDaysWithoutSale * DAY;
-}
-
 export async function hasBought(appId: string, userId: string): Promise<boolean> {
   const { data } = await createAdminSupabase()
     .from("orders")

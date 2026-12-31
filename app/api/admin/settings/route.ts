@@ -23,6 +23,11 @@ export async function PATCH(request: Request) {
   }
 
   const admin = createAdminSupabase();
+  // החודש שבו אפליקציה צריכה להימכר נספר רק מהרגע שהקונים רואים אותה.
+  if (patch.business_track_released === true) {
+    const { error: clockError } = await admin.from("apps").update({ sales_clock_at: patch.updated_at, sales_alerted_at: null, sales_alert_sms_at: null }).not("price_cents", "is", null);
+    if (clockError) return NextResponse.json({ error: "שגיאה בעדכון ההגדרות" }, { status: 500 });
+  }
   const { error } = await admin
     .from("site_settings")
     .update(patch)

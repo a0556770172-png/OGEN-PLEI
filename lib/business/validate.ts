@@ -6,6 +6,13 @@ export function cleanEmail(value: unknown): string | null {
   return v.length <= 200 && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(v) ? v : null;
 }
 
+// טלפון ישראלי (גם עם 972+) או בינלאומי שמתחיל ב-+. נשמר בלי רווחים ומקפים.
+export function cleanPhone(value: unknown): string | null {
+  const v = typeof value === "string" ? value.replace(/[\s().-]/g, "") : "";
+  if (/^\+?972[2-9]\d{7,8}$/.test(v)) return "0" + v.replace(/^\+?972/, "");
+  return /^0[2-9]\d{7,8}$/.test(v) || /^\+[1-9]\d{7,14}$/.test(v) ? v : null;
+}
+
 export function cleanText(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }

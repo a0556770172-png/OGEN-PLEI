@@ -101,6 +101,8 @@ export interface AppRow {
   delivery_type?: "file" | "key" | "contact";
   submitted_at?: string;
   last_sale_at?: string | null;
+  // הוקפאה ע"י המנהל אחרי חודש בלי קנייה (מיגרציה 0098)
+  sales_frozen_at?: string | null;
   name: string;
   short_description: string;
   description_html: string;

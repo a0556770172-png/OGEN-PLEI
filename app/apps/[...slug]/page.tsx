@@ -171,7 +171,7 @@ export default async function AppDetailPage({ params }: { params: { slug: string
             "@type": "Offer",
             price: app.price_cents ? (app.price_cents / 100).toFixed(2) : "0",
             priceCurrency: "USD",
-            availability: "https://schema.org/InStock"
+            availability: app.sales_frozen_at ? "https://schema.org/OutOfStock" : "https://schema.org/InStock"
           },
           publisher: { "@type": "Organization", name: "עוגן פליי", url: SITE_URL }
         }
@@ -240,6 +240,7 @@ export default async function AppDetailPage({ params }: { params: { slug: string
                   <BuyAppButton
                     appId={app.id}
                     priceCents={app.price_cents}
+                    frozen={!!app.sales_frozen_at}
                     deliveryType={app.delivery_type ?? "file"}
                     canDownload={canEditPost}
                     download={download}

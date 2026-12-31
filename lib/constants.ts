@@ -27,8 +27,8 @@ export const PAYMENTS = {
   // טווח מחיר בסנטים: 2$ עד 500$.
   minPriceCents: 200,
   maxPriceCents: 50000,
-  // אפליקציה בתשלום שלא נמכרה כל כך הרבה ימים יורדת ממדף הפרימיום בלבד.
-  premiumDaysWithoutSale: 30,
+  // אפליקציה בתשלום שלא נקנתה כל כך הרבה ימים - המנהל מקבל התראה ומחליט אם להקפיא (lib/business/unsold.ts).
+  unsoldAlertDays: 30,
   // העברה בנקאית (במקום PayPal) - רק מיתרה של 250 ₪ ומעלה.
   bankMinIls: 250,
   // תוקף קוד תשלום של רכישה, בימים.

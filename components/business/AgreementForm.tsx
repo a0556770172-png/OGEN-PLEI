@@ -10,6 +10,7 @@ export default function AgreementForm({ initialPaypal = "" }: { initialPaypal?: 
   const router = useRouter();
   const [accepted, setAccepted] = useState<Set<string>>(new Set());
   const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
   const [paypalEmail, setPaypalEmail] = useState(initialPaypal);
   const [signature, setSignature] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -33,7 +34,7 @@ export default function AgreementForm({ initialPaypal = "" }: { initialPaypal?: 
     const res = await fetch("/api/business/enable", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ version: AGREEMENT_VERSION, accepted: [...accepted], fullName, paypalEmail, signature })
+      body: JSON.stringify({ version: AGREEMENT_VERSION, accepted: [...accepted], fullName, phone, paypalEmail, signature })
     }).catch(() => null);
     if (res?.ok) {
       router.refresh();
@@ -71,8 +72,14 @@ export default function AgreementForm({ initialPaypal = "" }: { initialPaypal?: 
           <input required value={fullName} onChange={(e) => setFullName(e.target.value)} maxLength={100} autoComplete="name" className="input-field" />
         </label>
         <label className="flex flex-col gap-1.5 text-sm text-gray-400">
+          מספר טלפון
+          <input required type="tel" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={25} autoComplete="tel" className="input-field" />
+          <span className="text-xs text-gray-500">כדי שצוות האתר יוכל להשיג אתכם. לא מוצג לקונים.</span>
+        </label>
+        <label className="flex flex-col gap-1.5 text-sm text-gray-400 sm:col-span-2">
           כתובת המייל של ה-PayPal שלך
           <input required type="email" dir="ltr" value={paypalEmail} onChange={(e) => setPaypalEmail(e.target.value)} maxLength={200} className="input-field" />
+          <span className="text-xs text-gold">חשוב מאוד: חשבון פעיל, בדיוק בכתובת הזו. לשם נעביר את הכסף שתרוויחו.</span>
         </label>
       </div>
       <div>

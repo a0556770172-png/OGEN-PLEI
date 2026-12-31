@@ -4,7 +4,7 @@ import { createAdminSupabase } from "@/lib/supabase/admin";
 import { businessTrackReleased, isBusinessTrackVisible } from "@/lib/businessTrack";
 import { AGREEMENT, AGREEMENT_VERSION, agreementText } from "@/lib/business/agreement";
 import { canOpenBusiness, hasSignedAgreement } from "@/lib/business/account";
-import { cleanEmail, cleanText } from "@/lib/business/validate";
+import { cleanEmail, cleanPhone, cleanText } from "@/lib/business/validate";
 
 const MAX_SIGNATURE_CHARS = 300_000;
 
@@ -34,6 +34,8 @@ export async function POST(request: Request) {
   if (!/^[\p{L}'"׳״-]+(?: [\p{L}'"׳״-]+)+$/u.test(fullName)) {
     return NextResponse.json({ error: "יש להזין שם פרטי ושם משפחה" }, { status: 400 });
   }
+  const phone = cleanPhone(body.phone);
+  if (!phone) return NextResponse.json({ error: "מספר הטלפון לא תקין" }, { status: 400 });
   const signature = typeof body.signature === "string" ? body.signature : "";
   if (!/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(signature) || signature.length > MAX_SIGNATURE_CHARS) {
     return NextResponse.json({ error: "חסרה חתימה" }, { status: 400 });
@@ -48,6 +50,7 @@ export async function POST(request: Request) {
       username: profile.username,
       version: AGREEMENT_VERSION,
       full_name: fullName,
+      phone,
       signature_png: signature,
       accepted_clauses: AGREEMENT.map((c) => c.id),
       agreement_text: agreementText(),
