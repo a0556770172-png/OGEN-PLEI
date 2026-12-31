@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import AppUploadForm from "@/components/AppUploadForm";
 import { getCurrentProfile } from "@/lib/profile";
-import { planFor, bigUploadAvailable, PRO_MAX } from "@/lib/constants";
+import { planFor, PAYMENTS } from "@/lib/constants";
 import { businessTrackReleased, isBusinessTrackVisible } from "@/lib/businessTrack";
 import { isActiveBusiness } from "@/lib/business/account";
 import { getBusinessSettings } from "@/lib/business/settings";
@@ -21,8 +21,7 @@ export default async function BusinessUploadPage() {
     <Suspense fallback={null}>
       <AppUploadForm
         maxScreenshots={plan.maxScreenshots}
-        maxFileMb={plan.maxFileMb}
-        bigUploadMb={bigUploadAvailable(profile) ? PRO_MAX.bigUploadMb : null}
+        maxFileMb={PAYMENTS.maxFileMb}
         paidFee={{ percent: s.feePercent, fixedCents: s.feeFixedCents }}
       />
     </Suspense>

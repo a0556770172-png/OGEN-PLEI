@@ -1,5 +1,5 @@
 import { createAdminSupabase } from "./supabase/admin";
-import { REFERRAL, PRO_MAX, MAX_SUGGESTION_MB, planFor, bigUploadAvailable } from "./constants";
+import { REFERRAL, PRO_MAX, PAYMENTS, MAX_SUGGESTION_MB, planFor, bigUploadAvailable } from "./constants";
 import { isAppHolder, type AppHolders } from "./partners";
 import type { Profile } from "@/types/database";
 
@@ -37,9 +37,11 @@ export function publicUploadMaxMb(profile: QuotaProfile & { unlimited_public_upl
 //     יש תקרה גבוהה יותר (למשל הרשאת חריגה של עד 1GB שנתן לעצמו) - אז משתמשים בה.
 // privateUpload = false לאפליקציה שמקורה בהצעה ציבורית (ההטבה החודשית של PRO MAX לא חלה עליה).
 export async function quotaProfileFor<T extends QuotaProfile>(
-  app: AppHolders & { source?: string | null },
+  app: AppHolders & { source?: string | null; price_cents?: number | null },
   actor: T
 ): Promise<{ profile: T; baseMaxMb: number; privateUpload: boolean }> {
+  // אפליקציה בתשלום: עד 2GB לכל גרסה, בלי לצרוך הרשאות חריגה.
+  if (app.price_cents != null) return { profile: actor, baseMaxMb: PAYMENTS.maxFileMb, privateUpload: true };
   const privateUpload = app.source !== "public_suggestion";
   const pick = (p: T) => ({ profile: p, baseMaxMb: planFor(p).maxFileMb, privateUpload });
   if (isAppHolder(app, actor.id)) return pick(actor);

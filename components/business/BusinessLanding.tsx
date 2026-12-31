@@ -1,4 +1,5 @@
-import { AlertTriangle, Banknote, KeyRound, Megaphone, ShieldCheck, Store, Users } from "lucide-react";
+import { AlertTriangle, Banknote, HardDrive, KeyRound, Megaphone, ShieldCheck, Store, Users } from "lucide-react";
+import StillFree from "./StillFree";
 import EarningsCalculator from "./EarningsCalculator";
 import { PAYMENTS } from "@/lib/constants";
 
@@ -7,6 +8,7 @@ const BENEFITS = [
   { icon: Users, title: "הקהל כבר כאן", text: "האפליקציה מופיעה בחנות ובמדף הפרימיום, מול אנשים שמחפשים בדיוק אפליקציות לציבור שלנו." },
   { icon: Megaphone, title: "פרסום מובנה", text: "עוקבים ומנויים מקבלים התראה כשהאפליקציה עולה, ויש לך קישור אחד לשיתוף בכל מקום." },
   { icon: KeyRound, title: "הגנה על העבודה שלך", text: "קובץ נעול עד התשלום, מפתח הפעלה חד-פעמי לכל קונה, או הפעלה אישית מולך." },
+  { icon: HardDrive, title: `קבצים עד ${PAYMENTS.maxFileMb / 1024}GB`, text: "בלי הגבלת גודל עד לתקרה הזו, לכל אפליקציה ולכל תוכנה, וגם לכל גרסה חדשה." },
   { icon: Banknote, title: "כסף פעם בחודש", text: "בסביבות הראשון לחודש היתרה עוברת ל-PayPal שלך. כל מכירה מופיעה מיד בחשבון." },
   { icon: ShieldCheck, title: "חנות נקייה", text: "כל אפליקציה נבדקת לפני הפרסום. לכן הקונים סומכים על מה שנמכר כאן." }
 ];
@@ -22,6 +24,8 @@ export default function BusinessLanding({ feePercent, feeFixedCents, children }:
           אתם מפתחים, ואנחנו דואגים לכל השאר: מכירה, תשלום, מסירה ופרסום. {100 - PAYMENTS.siteSharePercent}% מהמחיר נשארים שלך, פחות עמלת התשלום.
         </p>
       </section>
+
+      <StillFree />
 
       <PaypalNotice />
 

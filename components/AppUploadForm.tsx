@@ -303,6 +303,7 @@ export default function AppUploadForm({
           fileName: file.name,
           fileSize: file.size,
           contentType: file.type || "application/octet-stream",
+          ...(isPaid ? { paid: true } : {}),
           iconFileName: icon?.name,
           iconContentType: icon?.type,
           ...(!isUpdate && screenshots.length
@@ -690,7 +691,10 @@ export default function AppUploadForm({
                 title={file ? file.name : "גררו לכאן את קובץ ההתקנה, או לחצו לבחירה"}
                 hint={file ? `${(file.size / (1024 * 1024)).toFixed(1)}MB - לחצו כדי להחליף` : "APK, או קובץ ההתקנה של התוכנה"}
               />
-              {maxFileMb && (
+              {isPaid && maxFileMb && (
+                <p className="mt-2 text-sm font-bold text-gold">במסלול העסקי אין הגבלת גודל עד {maxFileMb / 1024}GB, גם לאפליקציות וגם לתוכנות.</p>
+              )}
+              {!isPaid && maxFileMb && (
                 <p className="mt-1.5 text-xs text-gray-500">
                   גודל מרבי במסלול שלך: {maxFileMb}MB
                   {bigUploadMb && <span className="text-purple-400"> · זמינה לך העלאה חודשית אחת של עד {bigUploadMb}MB (PRO MAX)</span>}

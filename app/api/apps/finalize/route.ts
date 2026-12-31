@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requireUploader } from "@/lib/apiTokens";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { awardUploadPointsOnce } from "@/lib/points";
-import { planFor } from "@/lib/constants";
+import { PAYMENTS, planFor } from "@/lib/constants";
 import { effectiveMaxUploadMb, consumeOversizeGrant } from "@/lib/uploadQuota";
 import { notifyForApprovedApp } from "@/lib/notifications";
 import { sanitizeUserHtml } from "@/lib/sanitizeHtml";
@@ -85,7 +85,7 @@ export async function POST(request: Request) {
   const plan = planFor(profile);
   // תקרת הגודל האפקטיבית - כוללת הרשאת גודל חד-פעמית שאדמין נתן (size_override_mb) וגם
   // קרדיט חריגת 150MB שנצבר מהפניות (ראו lib/uploadQuota.ts).
-  const effectiveMaxMb = effectiveMaxUploadMb(profile, plan.maxFileMb, { privateUpload: true });
+  const effectiveMaxMb = paid ? PAYMENTS.maxFileMb : effectiveMaxUploadMb(profile, plan.maxFileMb, { privateUpload: true });
   if (iconKey && (typeof iconKey !== "string" || !iconKey.startsWith(`icons/${user.id}/`) || iconKey.includes(".."))) {
     return NextResponse.json({ error: "אין הרשאה לאייקון הזה" }, { status: 403 });
   }
@@ -192,7 +192,7 @@ export async function POST(request: Request) {
   }
 
   // אם הקובץ חרג מהמכסה הרגילה - "שורפים" הרשאה אחת (קודם קרדיט הפניה, ואז הרשאת אדמין).
-  await consumeOversizeGrant(profile, fileSize, plan.maxFileMb, { privateUpload: true });
+  if (!paid) await consumeOversizeGrant(profile, fileSize, plan.maxFileMb, { privateUpload: true });
 
   // חשוב במיוחד כשמנהל מעלה ומאושר מיידית: בלי זה, הפרופיל הציבורי שלו (/users/[id]) יכול
   // להציג עותק ישן מה-Router Cache של Next.js ולא להראות את מה שהוא בדיוק העלה.

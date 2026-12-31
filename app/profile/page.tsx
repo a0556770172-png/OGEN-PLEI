@@ -143,7 +143,7 @@ export default async function ProfilePage() {
       </div>
 
       {/* ---- המסלול העסקי (מנהל בלבד עד לשחרור) ---- */}
-      {isDeveloper && businessVisible && <BusinessEntry isBusiness={!!profile.is_business} isProMax={!!profile.is_pro_max || profile.role === "admin"} />}
+      {businessVisible && <BusinessEntry isDeveloper={isDeveloper} isBusiness={!!profile.is_business} isProMax={!!profile.is_pro_max || profile.role === "admin"} />}
 
       {/* ---- PRO MAX בתרומה של 5$ (לכל מי שאין לו PRO MAX) ---- */}
       {!profile.is_pro_max && <ProMaxBuyBox />}

@@ -35,7 +35,9 @@ export const PAYMENTS = {
   orderCodeDays: 7,
   // כמה שעות המנהל יכול לבדוק לפני שה-AI בודק.
   aiReviewAfterHours: 1,
-  maxKeysPerUpload: 5000
+  maxKeysPerUpload: 5000,
+  // גודל קובץ מרבי לאפליקציה או תוכנה בתשלום. שאר המסלולים - לפי LIMITS.
+  maxFileMb: 2048
 };
 
 // תרומה ל-Ko-fi שמעניקה PRO MAX (קוד חד-פעמי בהודעה). ראו app/api/kofi/webhook.

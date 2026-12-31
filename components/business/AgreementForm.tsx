@@ -49,7 +49,7 @@ export default function AgreementForm({ version, clauses, initialPaypal = "" }: 
     <form onSubmit={submit} id="agreement" className="card flex scroll-mt-24 flex-col gap-6 p-6 sm:p-8">
       <div>
         <h2 className="text-2xl font-black text-white">ההסכם</h2>
-        <p className="mt-1 text-sm text-gray-400">קראו כל סעיף וסמנו שאתם מסכימים לו. רק אחרי אישור כל הסעיפים וחתימה אישית ייפתח החשבון.</p>
+        <p className="mt-1 text-sm text-gray-400">קראו כל סעיף וסמנו שאתם מסכימים לו. רק אחרי אישור כל הסעיפים וחתימה אישית ייפתח החשבון. האתר עצמו ממשיך להיות חינמי כמו תמיד, והמסלול הזה הוא רק תוספת.</p>
       </div>
       <ol className="flex flex-col gap-3">
         {clauses.map((c, i) => {

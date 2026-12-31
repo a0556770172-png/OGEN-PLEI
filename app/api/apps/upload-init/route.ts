@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { requireUploader } from "@/lib/apiTokens";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { createUploadUrl, BUCKETS } from "@/lib/r2";
-import { planFor } from "@/lib/constants";
+import { PAYMENTS, planFor } from "@/lib/constants";
+import { isActiveBusiness } from "@/lib/business/account";
 import { effectiveMaxUploadMb } from "@/lib/uploadQuota";
 import { isImagesBanned, IMAGES_BANNED_MESSAGE } from "@/lib/imageBan";
 import { validateVideoRequest, isValidVideoKey } from "@/lib/media";
@@ -23,9 +24,10 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json();
-  const { fileName, fileSize, contentType, iconFileName, iconContentType, screenshots, video, partnerUsername } = body as {
+  const { fileName, fileSize, contentType, iconFileName, iconContentType, screenshots, video, partnerUsername, paid } = body as {
     fileName: string; fileSize: number; contentType: string; iconFileName?: string; iconContentType?: string;
     partnerUsername?: string;
+    paid?: boolean;
     screenshots?: { fileName: string; contentType: string }[];
     video?: { fileName: string; contentType: string; fileSize: number };
   };
@@ -51,7 +53,9 @@ export async function POST(request: Request) {
   const plan = planFor(profile);
   // תקרת הגודל האפקטיבית - כוללת הרשאת גודל חד-פעמית שאדמין נתן (size_override_mb) וגם
   // קרדיט חריגת 150MB שנצבר מהפניות. חייבים לבדוק כבר כאן, לפני יצירת קישור ההעלאה.
-  const effectiveMaxMb = effectiveMaxUploadMb(profile, plan.maxFileMb, { privateUpload: true });
+  // אפליקציה בתשלום בחשבון עסקי פעיל: עד 2GB. ב-finalize הגודל נבדק שוב, רק אם באמת נקבע מחיר.
+  const effectiveMaxMb =
+    paid === true && (await isActiveBusiness(profile)) ? PAYMENTS.maxFileMb : effectiveMaxUploadMb(profile, plan.maxFileMb, { privateUpload: true });
   const maxBytes = effectiveMaxMb * 1024 * 1024;
   if (fileSize > maxBytes) {
     return NextResponse.json({ error: `גודל הקובץ חורג מהמותר (מקסימום ${effectiveMaxMb}MB)` }, { status: 400 });
@@ -72,11 +76,13 @@ export async function POST(request: Request) {
   const fileKey = `apps/${user.id}/${uuid}-${sanitize(fileName)}`;
   const uploadUrl = await createUploadUrl(BUCKETS.apps, fileKey, contentType, fileSize);
 
+  // האייקון, הצילומים והסרטון עולים רק אחרי הקובץ הראשי, ולכן הקישורים שלהם חייבים להחזיק גם בהעלאה ארוכה.
+  const assetTtl = fileSize > 50 * 1024 * 1024 ? 6 * 60 * 60 : 600;
   let iconKey: string | undefined;
   let iconUploadUrl: string | undefined;
   if (iconFileName && iconContentType) {
     iconKey = `icons/${user.id}/${uuid}-${sanitize(iconFileName)}`;
-    iconUploadUrl = await createUploadUrl(BUCKETS.assets, iconKey, iconContentType);
+    iconUploadUrl = await createUploadUrl(BUCKETS.assets, iconKey, iconContentType, undefined, assetTtl);
   }
 
   // צילומי מסך (לפי מכסת המסלול) - נשמרים בדלי ה-assets ומוצגים בעמוד האפליקציה.
@@ -85,7 +91,7 @@ export async function POST(request: Request) {
     for (const s of screenshots.slice(0, plan.maxScreenshots)) {
       if (!s?.fileName || !s?.contentType || !String(s.contentType).startsWith("image/")) continue;
       const key = `screenshots/${user.id}/${crypto.randomUUID()}-${sanitize(s.fileName)}`;
-      screenshotUploads.push({ key, uploadUrl: await createUploadUrl(BUCKETS.assets, key, s.contentType) });
+      screenshotUploads.push({ key, uploadUrl: await createUploadUrl(BUCKETS.assets, key, s.contentType, undefined, assetTtl) });
     }
   }
 
@@ -93,7 +99,7 @@ export async function POST(request: Request) {
   let videoUpload: { key: string; uploadUrl: string } | undefined;
   if (video) {
     const key = `videos/${user.id}/${uuid}-${sanitize(video.fileName)}`;
-    videoUpload = { key, uploadUrl: await createUploadUrl(BUCKETS.assets, key, video.contentType, Number(video.fileSize)) };
+    videoUpload = { key, uploadUrl: await createUploadUrl(BUCKETS.assets, key, video.contentType, Number(video.fileSize), assetTtl) };
   }
 
   return NextResponse.json({ uploadUrl, fileKey, iconUploadUrl, iconKey, screenshotUploads, videoUpload });

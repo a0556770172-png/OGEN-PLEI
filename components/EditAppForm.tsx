@@ -5,7 +5,7 @@ import { m as motion } from "framer-motion";
 import { Save, UploadCloud, Loader2, AlertCircle, CheckCircle2, Image as ImageIcon, FileArchive, ShieldCheck, LogOut } from "lucide-react";
 import RichTextEditor from "@/components/RichTextEditor";
 import StatusBadge from "@/components/StatusBadge";
-import { planFor } from "@/lib/constants";
+import { PAYMENTS, planFor } from "@/lib/constants";
 import { putToR2 } from "@/lib/uploadHelpers";
 import type { AppRow, Category } from "@/types/database";
 import FileKindNotice from "./FileKindNotice";
@@ -298,9 +298,9 @@ export default function EditAppForm({
             <input value={versionNumber} onChange={(e) => setVersionNumber(e.target.value)} className="input-field" placeholder="1.0.1" />
           </div>
           <div>
-            <label className="mb-1.5 flex items-center gap-1.5 text-sm text-gray-400"><FileArchive className="h-4 w-4" /> קובץ חדש (עד {plan.maxFileMb}MB)</label>
+            <label className="mb-1.5 flex items-center gap-1.5 text-sm text-gray-400"><FileArchive className="h-4 w-4" /> קובץ חדש (עד {app.price_cents != null ? `${PAYMENTS.maxFileMb / 1024}GB` : `${plan.maxFileMb}MB`})</label>
             <input type="file" onChange={(e) => setVersionFile(e.target.files?.[0] ?? null)} className="input-field file:ms-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-[#fff]" />
-            {bigUploadMb && <p className="mt-1.5 text-xs text-purple-400">זמינה העלאה חודשית אחת של עד {bigUploadMb}MB (PRO MAX)</p>}
+            {app.price_cents == null && bigUploadMb && <p className="mt-1.5 text-xs text-purple-400">זמינה העלאה חודשית אחת של עד {bigUploadMb}MB (PRO MAX)</p>}
             <FileKindNotice file={versionFile} zipTarget={versionZipTarget} onZipTargetChange={setVersionZipTarget} />
           </div>
         </div>
