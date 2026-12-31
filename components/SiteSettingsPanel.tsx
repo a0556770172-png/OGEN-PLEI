@@ -1,4 +1,5 @@
 "use client";
+import { BUSINESS_RELEASE_CONFIRM, businessReleaseMessage } from "@/lib/business/release";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { MailWarning, Loader2, Eye, EyeOff, MessageSquare, Briefcase } from "lucide-react";
@@ -22,7 +23,7 @@ export default function SiteSettingsPanel({
 
   async function toggleBusiness() {
     const next = !businessReleased;
-    if (next && !confirm("לשחרר את המסלול העסקי לכל המשתמשים? עד עכשיו הוא גלוי רק לך.")) return;
+    if (next && !confirm(BUSINESS_RELEASE_CONFIRM)) return;
     setBusinessBusy(true);
     const res = await fetch("/api/admin/settings", {
       method: "PATCH",
@@ -33,6 +34,7 @@ export default function SiteSettingsPanel({
     if (res.ok) {
       setBusinessReleased(next);
       router.refresh();
+      if (next) alert(businessReleaseMessage(await res.json().catch(() => ({}))));
     } else {
       const j = await res.json().catch(() => ({}));
       alert(j.error || "שגיאה בעדכון ההגדרה");

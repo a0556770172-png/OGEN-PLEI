@@ -29,7 +29,11 @@ export async function PATCH(request: Request) {
     .eq("id", true);
 
   if (error) return NextResponse.json({ error: "שגיאה בעדכון ההגדרות" }, { status: 500 });
-  if (patch.business_track_released === true) publishWaitingPaidApps().catch(() => {});
+  if (patch.business_track_released !== true) return NextResponse.json({ ok: true });
 
-  return NextResponse.json({ ok: true });
+  publishWaitingPaidApps().catch(() => {});
+  // התראה בפעמון לכל המשתמשים, פעם אחת בלבד (מיגרציה 0097).
+  const { data: notified, error: announceError } = await admin.rpc("announce_business_track");
+  if (announceError) console.error("business announcement failed:", announceError.message);
+  return NextResponse.json({ ok: true, notified: announceError ? null : notified });
 }

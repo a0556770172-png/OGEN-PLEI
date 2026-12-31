@@ -1,4 +1,5 @@
 "use client";
+import { BUSINESS_RELEASE_CONFIRM, businessReleaseMessage } from "@/lib/business/release";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
@@ -146,13 +147,14 @@ function ReleaseSwitch({ released }: { released: boolean }) {
   const [on, setOn] = useState(released);
   const [busy, setBusy] = useState(false);
   async function toggle() {
-    if (!confirm(on ? "להסתיר את המסלול העסקי מכל המשתמשים? רק אתה תראה אותו." : "לפתוח את המסלול העסקי לכל המשתמשים?")) return;
+    if (!confirm(on ? "להסתיר את המסלול העסקי מכל המשתמשים? רק אתה תראה אותו." : BUSINESS_RELEASE_CONFIRM)) return;
     setBusy(true);
     const res = await fetch("/api/admin/settings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ businessTrackReleased: !on }) }).catch(() => null);
     setBusy(false);
     if (!res?.ok) return alert("השינוי נכשל");
     setOn(!on);
     router.refresh();
+    if (!on) alert(businessReleaseMessage(await res.json().catch(() => ({}))));
   }
   return (
     <section className="biz-hero flex flex-col gap-4 rounded-2xl border border-gold/40 p-6 sm:flex-row sm:items-center sm:justify-between">
