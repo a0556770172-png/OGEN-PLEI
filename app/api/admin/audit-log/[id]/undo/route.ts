@@ -28,7 +28,7 @@ export async function POST(_request: Request, { params }: { params: { id: string
       break;
     case "approve_app":
     case "reject_app":
-      await admin.from("apps").update({ status: meta.previousStatus ?? "pending" }).eq("id", entry.target_id);
+      await admin.from("apps").update({ status: meta.previousStatus ?? "pending", ai_attempts: 3 }).eq("id", entry.target_id);
       revalidatePath("/");
       revalidatePath(`/apps/${entry.target_id}`);
       break;

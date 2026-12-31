@@ -15,6 +15,7 @@ import DropZone from "@/components/DropZone";
 import VideoPicker from "@/components/VideoPicker";
 import type { AppRow, Category } from "@/types/database";
 import { LIMITS } from "@/lib/constants";
+import PaidFields, { EMPTY_PAID, priceToCents, validatePaid, type PaidValues } from "@/components/business/PaidFields";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
@@ -53,12 +54,12 @@ export default function AppUploadForm({
   maxScreenshots = LIMITS.free.maxScreenshots,
   maxFileMb,
   bigUploadMb = null,
-  canSetPrice = false
+  paidFee = null
 }: {
   mode?: "new" | "update";
   targetApp?: AppRow;
-  // מסלול עסקי: מציג שדה מחיר (רק כשהחשבון עסקי והמסלול גלוי). השרת בודק את זה שוב.
-  canSetPrice?: boolean;
+  // מסלול עסקי (app/business/upload): העלאת אפליקציה בתשלום, עם הערכת עמלת התשלום לתצוגה. השרת בודק הכל שוב.
+  paidFee?: { percent: number; fixedCents: number } | null;
   // מכסות המסלול של המעלה (בהעלאה חדשה בלבד). bigUploadMb - ההעלאה החודשית של PRO MAX, כשהיא זמינה.
   maxScreenshots?: number;
   maxFileMb?: number;
@@ -92,7 +93,8 @@ export default function AppUploadForm({
   // העלאה שיתופית: שני שותפים שווים באפליקציה (המוניטין מתחלק ביניהם, ושניהם יכולים לערוך).
   const [shared, setShared] = useState(false);
   const [partnerUsername, setPartnerUsername] = useState("");
-  const [priceNis, setPriceNis] = useState("");
+  const isPaid = !isUpdate && !!paidFee;
+  const [paid, setPaid] = useState<PaidValues>(EMPTY_PAID);
   const [partnerChecked, setPartnerChecked] = useState<string | null>(null); // שם שאומת מול השרת
   const [partnerChecking, setPartnerChecking] = useState(false);
   const [error, setError] = useState("");
@@ -273,6 +275,8 @@ export default function AppUploadForm({
     e.preventDefault();
     setError("");
     if (!isUpdate && shared && !(await checkPartner())) return;
+    const paidError = isPaid ? validatePaid(paid) : null;
+    if (paidError) { setError(paidError); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
     if (!file) { setError("יש לבחור קובץ להעלאה"); return; }
     if (!minAndroidVersion) { setError("חובה לבחור גרסת אנדרואיד מינימלית נדרשת"); return; }
     if (isUpdate && version.trim() === targetApp.version.trim()) {
@@ -424,7 +428,15 @@ export default function AppUploadForm({
           screenshotKeys,
           videoKey: uploadedVideoKey,
           ...(!isUpdate && shared ? { partnerUsername: partnerUsername.trim() } : {}),
-          ...(!isUpdate && canSetPrice && priceNis ? { priceAgorot: Number(priceNis) * 100 } : {})
+          ...(isPaid
+            ? {
+                priceCents: priceToCents(paid.price),
+                deliveryType: paid.delivery,
+                licenseKeys: paid.delivery === "key" ? paid.keys.split(/\r?\n/) : undefined,
+                contact: paid.contact,
+                instructions: paid.instructions
+              }
+            : {})
         })
       });
       const finalizeJson = await finalizeRes.json();
@@ -512,8 +524,12 @@ export default function AppUploadForm({
             </>
           ) : (
             <>
-              <h1 className="text-2xl font-black">העלאת אפליקציה / תוכנה</h1>
-              <p className="text-sm text-gray-400">האפליקציה או התוכנה תישלח לבדיקה ידנית לפני פרסום בחנות</p>
+              <h1 className="text-2xl font-black">{isPaid ? "העלאת אפליקציה בתשלום" : "העלאת אפליקציה / תוכנה"}</h1>
+              <p className="text-sm text-gray-400">
+                {isPaid
+                  ? "האפליקציה תיבדק לפני שתעלה למכירה. אם הצוות לא בדק תוך שעה, בודקת אותה מערכת אוטומטית (מלבד בשבת)."
+                  : "האפליקציה או התוכנה תישלח לבדיקה ידנית לפני פרסום בחנות"}
+              </p>
               <p className="max-w-md text-xs text-gray-500">
                 זו העלאה פרטית משלך (בעלים = אתה) - בניגוד ל"הוספה למאגר הציבורי" (הצעת אפליקציה ציבורית), כאן תמיד תוכל לחזור
                 ולערוך פרטים ולהעלות גרסאות חדשות בעתיד דרך "אזור מפתח" בפרופיל שלך.
@@ -572,22 +588,8 @@ export default function AppUploadForm({
           </div>
         ) : (
           <form onSubmit={openConfirm} className="flex flex-col gap-4">
-            {!isUpdate && canSetPrice && (
-              <div className="flex flex-col gap-2">
-                <p className="text-sm font-bold text-white">מחיר (אופציונלי - השאירו ריק לאפליקציה חינמית)</p>
-                <div className="flex items-center gap-2">
-                  <input
-                    value={priceNis}
-                    onChange={(e) => setPriceNis(e.target.value.replace(/[^\d]/g, ""))}
-                    inputMode="numeric"
-                    placeholder="למשל 15"
-                    className="input w-32"
-                  />
-                  <span className="text-sm text-gray-400">₪ (בין 1 ל-1,000)</span>
-                </div>
-              </div>
-            )}
-            {!isUpdate && (
+            {isPaid && paidFee && <PaidFields value={paid} onChange={setPaid} fee={paidFee} />}
+            {!isUpdate && !isPaid && (
               <div className="flex flex-col gap-3">
                 <p className="text-sm font-bold text-white">איך להעלות את האפליקציה?</p>
                 <div className="grid grid-cols-2 gap-3">
@@ -822,6 +824,12 @@ export default function AppUploadForm({
                 <div className="flex items-center justify-between">
                   <span className="text-gray-500">שותף (חצי-חצי)</span>
                   <span className="font-bold text-accent">{partnerUsername.trim()}</span>
+                </div>
+              )}
+              {isPaid && (
+                <div className="flex items-center justify-between">
+                  <span className="text-gray-500">מחיר</span>
+                  <span className="font-bold text-gold" dir="ltr">${Number(paid.price).toFixed(2)}</span>
                 </div>
               )}
               <div className="flex items-center justify-between">

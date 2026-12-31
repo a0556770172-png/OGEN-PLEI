@@ -2,6 +2,7 @@ import { createAdminSupabase } from "./supabase/admin";
 import { fetchAll } from "@/lib/fetchAll";
 import { sendPushToUser } from "./push";
 import { appDeveloperLabel, holdersOf } from "./partners";
+import { businessTrackReleased } from "./businessTrack";
 
 export type SubType =
   | "developer"
@@ -33,6 +34,12 @@ async function deliver(userIds: string[], notif: { kind: string; title: string; 
   }
 }
 
+// בשחרור המסלול העסקי: אפליקציות בתשלום שאושרו כשהיה מוסתר מתפרסמות עכשיו.
+export async function publishWaitingPaidApps(): Promise<void> {
+  const { data } = await createAdminSupabase().from("apps").select("id").eq("status", "approved").not("price_cents", "is", null).not("was_published", "is", true).limit(500);
+  for (const a of data ?? []) await notifyForApprovedApp(a.id).catch(() => {});
+}
+
 // נקרא ברגע שאפליקציה עוברת ל-approved (חדשה / גרסה חדשה / הצעה ציבורית שאושרה).
 // אידמפוטנטי-ish: את "was_published" מסמנים כאן, כך שאם ייקרא שוב לאותה אפליקציה זה
 // כבר ייחשב "עדכון" ולא "חדש" (בלי לשלוח כפילות מהותית).
@@ -44,6 +51,8 @@ export async function notifyForApprovedApp(appId: string): Promise<void> {
     .eq("id", appId)
     .single();
   if (!app) return;
+  // המסלול העסקי עוד מוסתר - לא מודיעים למשתמשים על אפליקציה שהם לא יכולים לראות.
+  if (app.price_cents != null && !(await businessTrackReleased())) return;
 
   const isUpdate = !!app.was_published;
   const isPublic = app.source === "public_suggestion";
@@ -53,6 +62,8 @@ export async function notifyForApprovedApp(appId: string): Promise<void> {
   // פרסום ראשון, או גרסה חדשה שעוד לא פורסמה - האפליקציה עולה לראש החנות (published_at,
   // ראו lib/apps-data.ts). אישור חוזר של אותה גרסה בדיוק לא מקפיץ אותה שוב.
   const isNewVersion = !app.was_published || app.version !== app.published_version;
+  // אפליקציה בתשלום שחזרה לבדיקה בגלל עריכה ואושרה שוב - לא "עדכון" למנויים.
+  if (app.price_cents != null && !isNewVersion) return;
   const publishPatch: Record<string, unknown> = {};
   if (!app.was_published) publishPatch.was_published = true;
   if (isNewVersion) {

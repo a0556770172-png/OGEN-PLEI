@@ -274,3 +274,32 @@ main {
 html.ogen-navigating-slow main {
   opacity: 0.55;
 }
+
+/* ---------- מסלול עסקי ---------- */
+.biz-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  overflow: hidden;
+  border-radius: 0.9rem;
+  padding: 0.75rem 1.4rem;
+  font-weight: 900;
+  color: #241a02;
+  background: linear-gradient(110deg, #f2b84b, #ffe3a3 45%, #f2b84b 90%);
+  background-size: 200% 100%;
+  box-shadow: 0 8px 28px -10px rgb(242 184 75 / 0.75);
+  transition: background-position 0.5s ease, transform 0.15s ease;
+}
+.biz-btn:hover:not(:disabled) { background-position: 100% 0; transform: translateY(-1px); }
+.biz-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.biz-hero {
+  background:
+    radial-gradient(60% 90% at 85% 0%, rgb(242 184 75 / 0.22), transparent 70%),
+    radial-gradient(50% 80% at 10% 100%, rgb(0 217 192 / 0.14), transparent 70%),
+    rgb(var(--c-surface));
+}
+@media (prefers-reduced-motion: reduce) {
+  .biz-btn, .biz-btn:hover:not(:disabled) { transition: none; transform: none; }
+}

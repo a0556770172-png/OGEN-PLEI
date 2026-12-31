@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { usd } from "@/lib/payments/split";
 
 type Data = {
   donations: {
@@ -10,17 +11,16 @@ type Data = {
   };
   store: {
     paidCount: number;
-    grossAgorot: number;
-    providerFeeAgorot: number;
-    siteShareAgorot: number;
-    developerPoolAgorot: number;
+    grossCents: number;
+    providerFeeCents: number;
+    siteShareCents: number;
+    developerPoolCents: number;
     refundedCount: number;
-    refundedGrossAgorot: number;
-    recent: { appName: string; grossAgorot: number; siteShareAgorot: number | null; status: string; at: string }[];
+    refundedGrossCents: number;
+    recent: { appName: string; grossCents: number; siteShareCents: number | null; status: string; at: string }[];
   };
 };
 
-const ILS = (agorot: number) => `${(agorot / 100).toFixed(2)} ₪`;
 const USD = (n: number) => `${n.toFixed(2)} $`;
 const STATUS: Record<string, string> = {
   granted: "הוענק PRO MAX",
@@ -29,11 +29,19 @@ const STATUS: Record<string, string> = {
   too_small_or_wrong_currency: "סכום קטן מדי או מטבע שגוי",
   already_pro_max: "כבר היה לו PRO MAX",
   revoked_needs_review: "הוסר ידנית - ממתין לבדיקה",
-  received: "התקבלה (לא עובדה)"
+  received: "התקבלה (לא עובדה)",
+  app_paid: "קניית אפליקציה",
+  app_underpaid: "אפליקציה: שולם פחות מהמחיר",
+  app_already: "אפליקציה: תשלום כפול - צריך החזר",
+  app_unknown_code: "אפליקציה: קוד לא מוכר",
+  app_missing: "אפליקציה: ההזמנה לא נמצאה",
+  app_wrong_currency: "אפליקציה: מטבע שגוי",
+  app_expired: "אפליקציה: הקוד פג והמחיר עלה",
+  resolved: "טופל ידנית"
 };
-const PAY_STATUS: Record<string, string> = { paid: "שולם", refunded: "הוחזר" };
+const PAY_STATUS: Record<string, string> = { paid: "שולם", refunded: "הוחזר", pending: "ממתין לתשלום", underpaid: "שולם חלקית" };
 
-// טאב "הכנסות" בדף הניהול: תרומות Ko-fi (בדולר) ומכירות בחנות (בשקלים), בנפרד.
+// טאב "הכנסות" בדף הניהול: תרומות Ko-fi ומכירות בחנות.
 export default function RevenuePanel() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +63,7 @@ export default function RevenuePanel() {
     <div className="flex flex-col gap-8">
       <h2 className="text-2xl font-black text-white">הכנסות</h2>
       <p className="text-sm text-gray-500">
-        תרומות ב-Ko-fi מוצגות בדולר, ומכירות בחנות בשקלים. לא מסכמים בין המטבעות. הסכומים לפני עמלות Ko-fi וספק התשלום, שלא מגיעות למערכת.
+        הכול בדולרים. כמה מגיע לכל מפתח, ותשלומים לבדיקה - בטאב "מסלול עסקי". עמלות התשלום הן הערכה, עד שמתקנים אותן.
       </p>
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -66,13 +74,13 @@ export default function RevenuePanel() {
         </div>
         <div className="card p-5">
           <p className="text-sm text-gray-400">מכירות בחנות ששולמו</p>
-          <p className="text-2xl font-black text-primary-light">{ILS(data.store.grossAgorot)}</p>
+          <p className="text-2xl font-black text-primary-light">{usd(data.store.grossCents)}</p>
           <p className="text-xs text-gray-500">{data.store.paidCount} הזמנות</p>
         </div>
         <div className="card p-5">
-          <p className="text-sm text-gray-400">חלק האתר ממכירות (35% מהנטו)</p>
-          <p className="text-2xl font-black text-white">{ILS(data.store.siteShareAgorot)}</p>
-          <p className="text-xs text-gray-500">למפתחים: {ILS(data.store.developerPoolAgorot)}</p>
+          <p className="text-sm text-gray-400">חלק האתר ממכירות (15% מהמחיר)</p>
+          <p className="text-2xl font-black text-white">{usd(data.store.siteShareCents)}</p>
+          <p className="text-xs text-gray-500">למפתחים: {usd(data.store.developerPoolCents)}</p>
         </div>
       </section>
 
@@ -105,7 +113,7 @@ export default function RevenuePanel() {
       <section className="card flex flex-col gap-3 p-6">
         <h3 className="text-lg font-bold text-white">מכירות אחרונות בחנות</h3>
         <p className="text-xs text-gray-500">
-          הוחזרו: {data.store.refundedCount} הזמנות ({ILS(data.store.refundedGrossAgorot)}). עמלת ספק התשלום שנצברה: {ILS(data.store.providerFeeAgorot)}.
+          הוחזרו: {data.store.refundedCount} הזמנות ({usd(data.store.refundedGrossCents)}). עמלת ספק התשלום שנצברה: {usd(data.store.providerFeeCents)}.
         </p>
         {data.store.recent.length === 0 ? (
           <p className="text-sm text-gray-400">עדיין אין מכירות.</p>
@@ -119,8 +127,8 @@ export default function RevenuePanel() {
                 <tr key={i} className="border-t border-white/10">
                   <td className="p-2">{new Date(s.at).toLocaleString("he-IL")}</td>
                   <td className="p-2 text-white">{s.appName}</td>
-                  <td className="p-2">{ILS(s.grossAgorot)}</td>
-                  <td className="p-2">{s.siteShareAgorot == null ? "—" : ILS(s.siteShareAgorot)}</td>
+                  <td className="p-2">{usd(s.grossCents)}</td>
+                  <td className="p-2">{s.siteShareCents == null ? "—" : usd(s.siteShareCents)}</td>
                   <td className="p-2">{PAY_STATUS[s.status] ?? s.status}</td>
                 </tr>
               ))}

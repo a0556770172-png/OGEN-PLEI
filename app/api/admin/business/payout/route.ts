@@ -1,22 +1,18 @@
 import { NextResponse } from "next/server";
-import { requireProfile } from "@/lib/auth-helpers";
+import { requireAdmin } from "@/lib/business/requireAdmin";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 
-// מסמן שהיתרה של מפתח הועברה אליו (בהעברה בנקאית, מחוץ למערכת). רושם תנועת payout שמאפסת את היתרה.
+// רושם שהיתרה של מפתח הועברה אליו (ב-PayPal או בבנק, מחוץ למערכת).
 export async function POST(request: Request) {
-  const result = await requireProfile();
-  if ("error" in result) return NextResponse.json({ error: result.error }, { status: result.status });
-  if (result.profile.role !== "admin") return NextResponse.json({ error: "רק מנהל" }, { status: 403 });
+  const a = await requireAdmin();
+  if ("res" in a) return a.res;
 
-  const { profileId } = await request.json().catch(() => ({}));
-  if (typeof profileId !== "string") return NextResponse.json({ error: "חסר מזהה משתמש" }, { status: 400 });
+  const { profileId, amountCents } = await request.json().catch(() => ({}));
+  if (typeof profileId !== "string" || !Number.isInteger(amountCents)) return NextResponse.json({ error: "חסרים פרטים" }, { status: 400 });
 
-  const admin = createAdminSupabase();
-  const { data: rows } = await admin.from("earnings_ledger").select("amount_agorot").eq("profile_id", profileId);
-  const balance = (rows ?? []).reduce((s, r) => s + r.amount_agorot, 0);
-  if (balance <= 0) return NextResponse.json({ error: "אין יתרה לתשלום" }, { status: 400 });
-
-  const { error } = await admin.from("earnings_ledger").insert({ profile_id: profileId, kind: "payout", amount_agorot: -balance });
+  const { data, error } = await createAdminSupabase().rpc("record_payout", { p_profile: profileId, p_expected: amountCents });
   if (error) return NextResponse.json({ error: "שגיאה ברישום ההעברה" }, { status: 500 });
-  return NextResponse.json({ ok: true, paidAgorot: balance });
+  if (data === "empty") return NextResponse.json({ error: "אין יתרה לתשלום" }, { status: 400 });
+  if (data === "changed") return NextResponse.json({ error: "היתרה השתנתה בינתיים - רעננו את הדף ובדקו את הסכום" }, { status: 409 });
+  return NextResponse.json({ ok: true });
 }

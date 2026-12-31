@@ -201,6 +201,9 @@ export default function ReviewQueue({
             <div>
               <div className="mb-1 flex flex-wrap items-center gap-2">
                 <h3 className="font-bold text-white">{app.name}</h3>
+                {app.price_cents != null && (
+                  <span className="rounded-full bg-gold px-2 py-0.5 text-[11px] font-black text-[#241a02]">בתשלום <span dir="ltr">${(app.price_cents / 100).toFixed(2)}</span></span>
+                )}
                 <StatusBadge status={app.status} />
                 <AppSourceTag source={app.source} />
                 {app.status === "pending" && hasReviewPriority(app) && (

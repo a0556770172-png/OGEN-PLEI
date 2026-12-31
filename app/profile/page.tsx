@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { fetchAll } from "@/lib/fetchAll";
 import { getCurrentProfile } from "@/lib/profile";
-import BusinessPanel from "@/components/BusinessPanel";
+import BusinessEntry from "@/components/business/BusinessEntry";
 import ProMaxBuyBox from "@/components/ProMaxBuyBox";
 import { businessTrackReleased, isBusinessTrackVisible } from "@/lib/businessTrack";
 import { getAvatarUrl } from "@/lib/avatar";
@@ -142,6 +142,9 @@ export default async function ProfilePage() {
         </div>
       </div>
 
+      {/* ---- המסלול העסקי (מנהל בלבד עד לשחרור) ---- */}
+      {isDeveloper && businessVisible && <BusinessEntry isBusiness={!!profile.is_business} isProMax={!!profile.is_pro_max || profile.role === "admin"} />}
+
       {/* ---- PRO MAX בתרומה של 5$ (לכל מי שאין לו PRO MAX) ---- */}
       {!profile.is_pro_max && <ProMaxBuyBox />}
 
@@ -216,10 +219,6 @@ export default async function ProfilePage() {
 
       {/* ---- פרטים אישיים ---- */}
       <section className="flex flex-col gap-3">
-        {isDeveloper && (
-          <BusinessPanel visible={businessVisible} isProMax={!!profile.is_pro_max} isBusiness={!!profile.is_business} />
-        )}
-
         <SectionHeader title="הפרטים שלי" hint="תמונה, תגיות, וחיבור לפרופיל מתמחים טופ - מה שאחרים רואים עליכם" />
         <div className="card w-full p-6 sm:p-8">
           <AvatarUploadForm currentAvatarUrl={avatarUrl} username={profile.username} />

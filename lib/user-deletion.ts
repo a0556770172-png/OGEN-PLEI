@@ -1,5 +1,6 @@
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { BUCKETS, deleteObject } from "@/lib/r2";
+import { hasSalesElseClear } from "@/lib/payments/orders";
 
 // מבצע בפועל את מחיקת המשתמש - כולל כל האפליקציות/תוכנות שהוא העלה, קבצי R2 (אפליקציות,
 // אייקונים, תמונת פרופיל, קבצי הצעות), וההרשמה עצמה ב-auth. פעולה בלתי הפיכה.
@@ -13,6 +14,11 @@ export async function deleteUserCompletely(targetId: string) {
   }
   if (targetProfile.role === "admin") {
     return { error: "לא ניתן למחוק חשבון מנהל בדרך זו", status: 400 as const };
+  }
+
+  // מפתח שמכר אפליקציות: מחיקה הייתה מוחקת רישומי כסף וחובות לקונים.
+  if (await hasSalesElseClear("developer_id", targetId)) {
+    return { error: "למשתמש יש מכירות רשומות ולכן אי אפשר למחוק אותו. אפשר לחסום אותו במקום.", status: 409 as const };
   }
 
   // אפליקציה שיתופית שהמשתמש הוא הבעלים שלה: השותף הופך לבעלים והאפליקציה נשארת באתר (לא נמחקת

@@ -108,7 +108,7 @@ export type OwnershipTarget = { toSource: AppSource; toUserId: string | null; to
 async function loadApp(admin: Admin, appId: string) {
   const { data: app, error } = await admin
     .from("apps")
-    .select("id, name, source, developer_id, partner_id, developer:profiles!apps_developer_id_fkey(id, username), partner:profiles!apps_partner_id_fkey(id, username)")
+    .select("id, name, source, price_cents, developer_id, partner_id, developer:profiles!apps_developer_id_fkey(id, username), partner:profiles!apps_partner_id_fkey(id, username)")
     .eq("id", appId)
     .single();
   if (error || !app) return null;
@@ -135,6 +135,8 @@ async function planOwnership(appId: string, target: OwnershipTarget): Promise<Pl
   const admin = createAdminSupabase();
   const app = await loadApp(admin, appId);
   if (!app) return { error: "האפליקציה לא נמצאה" };
+  // הבעלים של אפליקציה בתשלום חתם על ההסכם ומקבל את הכסף - אין העברה ואין שותפים.
+  if (app.price_cents != null) return { error: "אפליקציה בתשלום אי אפשר להעביר לבעלים אחר, לשתף או להפוך לציבורית" };
 
   const fromSource: AppSource = app.source === "public_suggestion" ? "public_suggestion" : "developer_upload";
   const fromOwner: User = { id: app.developer_id, username: app.developer?.username ?? "—" };

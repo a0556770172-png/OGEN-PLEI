@@ -20,17 +20,22 @@ export const PRO_MAX = {
   bigUploadEveryDays: 30
 };
 
-// מסלול עסקי - ראו lib/payments/* ו-supabase/migrations/0091_business_track.sql.
+// מסלול עסקי - ראו lib/business/* ו-supabase/migrations/0096_business_usd_kofi.sql.
 export const PAYMENTS = {
-  // חלק האתר מהנטו (אחרי עמלת חברת הסליקה). השאר למפתח (ואם יש שותף - מתחלק ביניהם שווה בשווה).
-  siteSharePercent: 35,
-  // אפליקציה בתשלום שלא נמכרה כל כך הרבה ימים יורדת מהמדף הפרימיום (לא נמחקת).
+  // חלק האתר - מהמחיר המלא ששולם. עמלות התשלום (PayPal / Ko-fi) על המפתח.
+  siteSharePercent: 15,
+  // טווח מחיר בסנטים: 2$ עד 500$.
+  minPriceCents: 200,
+  maxPriceCents: 50000,
+  // אפליקציה בתשלום שלא נמכרה כל כך הרבה ימים יורדת ממדף הפרימיום בלבד.
   premiumDaysWithoutSale: 30,
-  // טווח מחיר באגורות (₪): 1₪ עד 1,000₪.
-  minPriceAgorot: 100,
-  maxPriceAgorot: 100000,
-  // חשבון עסקי - רק למי שיש לו PRO MAX.
-  businessRequires: "pro_max" as const
+  // העברה בנקאית (במקום PayPal) - רק מיתרה של 250 ₪ ומעלה.
+  bankMinIls: 250,
+  // תוקף קוד תשלום של רכישה, בימים.
+  orderCodeDays: 7,
+  // כמה שעות המנהל יכול לבדוק לפני שה-AI בודק.
+  aiReviewAfterHours: 1,
+  maxKeysPerUpload: 5000
 };
 
 // תרומה ל-Ko-fi שמעניקה PRO MAX (קוד חד-פעמי בהודעה). ראו app/api/kofi/webhook.

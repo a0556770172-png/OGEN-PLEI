@@ -118,6 +118,9 @@ export async function POST(request: Request, { params }: { params: { id: string 
       review_note: null,
       reviewed_by: isAdminUpload ? user.id : null,
       reviewed_at: isAdminUpload ? new Date().toISOString() : null,
+      // נשלחה שוב לבדיקה - השעה עד לבדיקת ה-AI (אפליקציות בתשלום) נספרת מעכשיו
+      submitted_at: new Date().toISOString(),
+      ai_attempts: 0,
       updated_at: new Date().toISOString(),
       ...(isAdminUpload && app.status === "approved" ? { last_updated_at: new Date().toISOString() } : {})
     })

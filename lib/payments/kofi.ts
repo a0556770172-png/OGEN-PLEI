@@ -6,7 +6,7 @@ import { KOFI } from "@/lib/constants";
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const CODE_RE = /OGEN-[A-Z2-9]{4}-[A-Z2-9]{4}/i;
 
-function randomChunk(len: number): string {
+export function randomChunk(len: number): string {
   const bytes = randomBytes(len);
   let out = "";
   for (let i = 0; i < len; i++) out += CODE_ALPHABET[bytes[i] % CODE_ALPHABET.length];

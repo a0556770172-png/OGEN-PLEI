@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireProfile } from "@/lib/auth-helpers";
 import { createAdminSupabase } from "@/lib/supabase/admin";
+import { publishWaitingPaidApps } from "@/lib/notifications";
 
 // עדכון הגדרות האתר הגלובליות - מנהל בלבד
 export async function PATCH(request: Request) {
@@ -28,6 +29,7 @@ export async function PATCH(request: Request) {
     .eq("id", true);
 
   if (error) return NextResponse.json({ error: "שגיאה בעדכון ההגדרות" }, { status: 500 });
+  if (patch.business_track_released === true) publishWaitingPaidApps().catch(() => {});
 
   return NextResponse.json({ ok: true });
 }

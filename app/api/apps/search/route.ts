@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { memo } from "@/lib/memo";
+import { businessTrackReleased } from "@/lib/businessTrack";
 
 export const dynamic = "force-dynamic";
 
@@ -15,10 +16,9 @@ export async function GET(request: Request) {
 
   const ids = await memo(`apps-search:${q}`, 30_000, async () => {
     const admin = createAdminSupabase();
-    const { data } = await admin
-      .from("apps")
-      .select("id")
-      .eq("status", "approved")
+    let query = admin.from("apps").select("id").eq("status", "approved");
+    if (!(await businessTrackReleased())) query = query.is("price_cents", null);
+    const { data } = await query
       .or(`name.ilike.%${q}%,short_description.ilike.%${q}%,description_html.ilike.%${q}%`)
       .limit(500);
     return (data ?? []).map((r: any) => r.id as string);

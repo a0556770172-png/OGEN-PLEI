@@ -3,8 +3,9 @@ import { createAdminSupabase } from "@/lib/supabase/admin";
 import { KOFI } from "@/lib/constants";
 import { proMaxPatch, notifyProMaxGranted } from "@/lib/proMax";
 import { extractKofiCode, tokenMatches } from "@/lib/payments/kofi";
+import { extractOrderCode, recordPaidOrder } from "@/lib/payments/orders";
 
-// webhook של Ko-fi: תרומה של 3$ עם קוד חד-פעמי בהודעה -> PRO MAX.
+// webhook של Ko-fi. קוד OGEN- בהודעה -> PRO MAX. קוד APP- -> רכישת אפליקציה בתשלום.
 // Ko-fi שולח form-urlencoded עם שדה data (JSON). מאמתים verification_token מול משתנה סביבה.
 export const dynamic = "force-dynamic";
 
@@ -51,7 +52,8 @@ export async function POST(request: Request) {
   if (!txId) return NextResponse.json({ error: "missing transaction id" }, { status: 400 });
 
   const admin = createAdminSupabase();
-  const code = extractKofiCode(payload.message);
+  const orderCode = extractOrderCode(payload.message);
+  const code = orderCode ?? extractKofiCode(payload.message);
   const amount = Number(payload.amount);
   const currency = String(payload.currency || "");
 
@@ -65,14 +67,49 @@ export async function POST(request: Request) {
     status: "received"
   });
   if (insErr) {
-    if ((insErr as { code?: string }).code === "23505") return NextResponse.json({ ok: true, duplicate: true });
-    return NextResponse.json({ error: "db" }, { status: 500 });
+    if ((insErr as { code?: string }).code !== "23505") return NextResponse.json({ error: "db" }, { status: 500 });
+    // תשלום על אפליקציה שנקלט ולא טופל (תקלה באמצע) - מטפלים שוב. סגירת ההזמנה בטוחה לקריאה חוזרת.
+    const { data: prev } = await admin.from("kofi_donations").select("status").eq("kofi_transaction_id", txId).maybeSingle();
+    if (!(orderCode && prev?.status === "received")) return NextResponse.json({ ok: true, duplicate: true });
   }
 
   const finish = async (status: string, profileId: string | null = null) => {
     await admin.from("kofi_donations").update({ status, profile_id: profileId }).eq("kofi_transaction_id", txId);
     return NextResponse.json({ ok: true, status });
   };
+
+  // רכישת אפליקציה: הסכום נבדק מול מחיר ההזמנה.
+  if (orderCode) {
+    if (currency !== KOFI.currency || !(amount > 0)) return finish("app_wrong_currency");
+    try {
+      const { data: order, error: orderErr } = await admin.from("orders").select("id, buyer_id").eq("pay_code", orderCode).maybeSingle();
+      if (orderErr) throw orderErr;
+      if (!order) return finish("app_unknown_code");
+
+      // מחברים את התשלום להזמנה וסוכמים את כל התשלומים שלה - כך אפשר להשלים תשלום חסר עם אותו קוד.
+      const { error: linkErr } = await admin.from("kofi_donations").update({ order_id: order.id }).eq("kofi_transaction_id", txId);
+      if (linkErr) throw linkErr;
+      const { data: parts, error: partsErr } = await admin.from("kofi_donations").select("amount").eq("order_id", order.id).eq("currency", KOFI.currency).neq("status", "resolved");
+      if (partsErr) throw partsErr;
+      const total = (parts ?? []).reduce((s, d) => s + Math.round(Number(d.amount) * 100), 0);
+
+      let outcome: string = await recordPaidOrder(order.id, total, txId);
+      if (outcome === "already") {
+        // קריאה חוזרת של Ko-fi על תשלום שכבר נסגר (לא תשלום נוסף) - אם הסך לא עבר את מה שנרשם בהזמנה.
+        const { data: now, error: nowErr } = await admin.from("orders").select("status, paid_cents").eq("id", order.id).single();
+        if (nowErr) throw nowErr;
+        if (now.status === "paid" && total <= (now.paid_cents ?? 0)) outcome = "paid";
+      }
+      if (outcome === "paid") {
+        await admin.from("kofi_donations").update({ status: "app_paid" }).eq("order_id", order.id).eq("status", "app_underpaid");
+      }
+      return finish(`app_${outcome}`, order.buyer_id);
+    } catch (e: any) {
+      // התרומה נשארת "received": קריאה חוזרת של Ko-fi תטפל בה, ועד אז היא מוצגת למנהל.
+      console.error("kofi order failed:", e?.message);
+      return NextResponse.json({ error: "db" }, { status: 500 });
+    }
+  }
 
   if (currency !== KOFI.currency || !(amount >= KOFI.minAmountUsd)) return finish("too_small_or_wrong_currency");
   if (!code) return finish("no_code");

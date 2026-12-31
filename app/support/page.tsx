@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { m as motion } from "framer-motion";
 import {
   MessageCircle, Plus, Send, Loader2, AlertCircle,
-  Quote, Reply, Copy, Pencil, Trash2, Bold, Check, X, Paperclip
+  Quote, Reply, Copy, Pencil, Trash2, Bold, Check, X, Paperclip, Briefcase
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { uploadAttachment, type UploadedAttachment } from "@/lib/uploadAttachment";
@@ -36,6 +36,8 @@ function SupportPageInner() {
   const [showNew, setShowNew] = useState(false);
   const [newSubject, setNewSubject] = useState("");
   const [newMessage, setNewMessage] = useState("");
+  const [businessVisible, setBusinessVisible] = useState(false);
+  const [business, setBusiness] = useState(false);
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -67,6 +69,15 @@ function SupportPageInner() {
   }
 
   useEffect(() => {
+    fetch("/api/tickets")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!j?.businessVisible) return;
+        setBusinessVisible(true);
+        // קישור "פנייה עסקית" מהחשבון העסקי פותח ישר את הטופס.
+        if (searchParams.get("business")) { setBusiness(true); setShowNew(true); }
+      })
+      .catch(() => {});
     loadTickets();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -121,7 +132,7 @@ function SupportPageInner() {
     const res = await fetch("/api/tickets", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ subject: newSubject, message: newMessage })
+      body: JSON.stringify({ subject: newSubject, message: newMessage, business })
     });
     const json = await res.json().catch(() => null);
     setBusy(false);
@@ -131,6 +142,7 @@ function SupportPageInner() {
     }
     setNewSubject("");
     setNewMessage("");
+    setBusiness(false);
     setShowNew(false);
     await loadTickets();
   }
@@ -262,6 +274,19 @@ function SupportPageInner() {
           onSubmit={createTicket}
           className="card flex flex-col gap-3 p-6"
         >
+          {businessVisible && (
+            <fieldset>
+              <legend className="mb-1.5 text-sm text-gray-400">סוג הפנייה</legend>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {([[false, "פנייה רגילה", "שאלה, תקלה או בקשה"], [true, "פנייה עסקית", "תשלומים, קניות, מכירות והחשבון העסקי. מטופלת קודם"]] as const).map(([value, title, hint]) => (
+                  <label key={title} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${business === value ? (value ? "border-gold bg-gold/10" : "border-primary bg-primary/10") : "border-border"}`}>
+                    <input type="radio" name="ticket-kind" checked={business === value} onChange={() => setBusiness(value)} className="mt-1" />
+                    <span><span className="block font-bold text-white">{title}</span><span className="block text-xs text-gray-400">{hint}</span></span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
           <div>
             <label className="mb-1.5 block text-sm text-gray-400">נושא</label>
             <input required value={newSubject} onChange={(e) => setNewSubject(e.target.value)} className="input-field" placeholder="במה מדובר?" />
@@ -299,7 +324,7 @@ function SupportPageInner() {
                 }`}
               >
                 <div className="min-w-0">
-                  <p className="truncate font-bold text-white">{t.subject}</p>
+                  <p className="truncate font-bold text-white">{t.is_business && <span className="me-1.5 inline-flex items-center gap-1 rounded-full bg-gold px-2 py-0.5 align-middle text-[11px] font-black text-[#241a02]"><Briefcase className="h-3 w-3" /> עסקית</span>}{t.subject}</p>
                   <p className="text-xs text-gray-500">{new Date(t.created_at).toLocaleDateString("he-IL")}</p>
                 </div>
                 <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${

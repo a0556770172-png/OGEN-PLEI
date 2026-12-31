@@ -2,8 +2,7 @@ import { NextResponse } from "next/server";
 import { requireProfile } from "@/lib/auth-helpers";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 
-// סיכום הכנסות לאתר: תרומות Ko-fi (בדולר) ומכירות בחנות (בשקלים). מנהל בלבד.
-// שני המטבעות לא מסוכמים יחד - כל אחד מוצג בנפרד.
+// סיכום הכנסות לאתר: תרומות Ko-fi ומכירות אפליקציות בחנות, הכל בדולרים. מנהל בלבד.
 export const dynamic = "force-dynamic";
 
 export async function GET() {
@@ -16,7 +15,7 @@ export async function GET() {
     admin.from("kofi_donations").select("kofi_transaction_id, amount, currency, from_name, status, received_at").order("received_at", { ascending: false }).limit(1000),
     admin
       .from("orders")
-      .select("id, gross_agorot, provider_fee_agorot, site_share_agorot, developer_pool_agorot, status, paid_at, created_at, app:apps(name)")
+      .select("id, gross_cents, fee_cents, site_share_cents, developer_pool_cents, status, paid_at, created_at, app:apps(name)")
       .order("created_at", { ascending: false })
       .limit(1000)
   ]);
@@ -48,16 +47,16 @@ export async function GET() {
     },
     store: {
       paidCount: paid.length,
-      grossAgorot: sum(paid, "gross_agorot"),
-      providerFeeAgorot: sum(paid, "provider_fee_agorot"),
-      siteShareAgorot: sum(paid, "site_share_agorot"),
-      developerPoolAgorot: sum(paid, "developer_pool_agorot"),
+      grossCents: sum(paid, "gross_cents"),
+      providerFeeCents: sum(paid, "fee_cents"),
+      siteShareCents: sum(paid, "site_share_cents"),
+      developerPoolCents: sum(paid, "developer_pool_cents"),
       refundedCount: refunded.length,
-      refundedGrossAgorot: sum(refunded, "gross_agorot"),
+      refundedGrossCents: sum(refunded, "gross_cents"),
       recent: (orders ?? []).slice(0, 50).map((o: any) => ({
         appName: o.app?.name ?? "—",
-        grossAgorot: o.gross_agorot,
-        siteShareAgorot: o.site_share_agorot,
+        grossCents: o.gross_cents,
+        siteShareCents: o.site_share_cents,
         status: o.status,
         at: o.paid_at ?? o.created_at
       }))

@@ -1,38 +1,35 @@
 import { PAYMENTS } from "@/lib/constants";
 
-// חלוקת מכירה. כל הסכומים באגורות (מספרים שלמים).
-//   נטו  = ברוטו - עמלת חברת הסליקה
-//   אתר  = 35% מהנטו (מעוגל כלפי מטה)
-//   מאגר המפתח = השאר מהנטו
-// כשיש שותף, מאגר המפתח מתחלק שווה בשווה; השארית (אגורה אחת אם יש) הולכת למפתח המקורי.
-// הפונקציה טהורה - אין בה גישה לבסיס נתונים, לכן קל לבדוק אותה.
+// חלוקת מכירה. כל הסכומים בסנטים (מספרים שלמים).
+//   אתר  = 15% מהסכום המלא ששולם (מעוגל כלפי מטה)
+//   מפתח = הסכום פחות 15% ופחות עמלת התשלום
+// כשיש שותף, חלק המפתח מתחלק שווה בשווה; הסנט העודף הולך למפתח המקורי.
+// פונקציות טהורות - בלי גישה לבסיס הנתונים, כדי שקל לבדוק אותן.
 export type SaleSplit = {
-  grossAgorot: number;
-  providerFeeAgorot: number;
-  netAgorot: number;
-  siteShareAgorot: number;
-  developerPoolAgorot: number;
-  // מי מקבל כמה מהמאגר: [{ kind: "developer" | "partner", amountAgorot }]
-  payouts: { kind: "developer" | "partner"; amountAgorot: number }[];
+  grossCents: number;
+  feeCents: number;
+  siteShareCents: number;
+  developerCents: number;
+  partnerCents: number;
 };
 
-export function splitSale(grossAgorot: number, providerFeeAgorot: number, hasPartner: boolean): SaleSplit {
-  if (!Number.isInteger(grossAgorot) || grossAgorot <= 0) throw new Error("invalid gross amount");
-  if (!Number.isInteger(providerFeeAgorot) || providerFeeAgorot < 0) throw new Error("invalid provider fee");
-  const netAgorot = grossAgorot - providerFeeAgorot;
-  if (netAgorot < 0) throw new Error("provider fee larger than gross");
+export function estimateFeeCents(grossCents: number, percent: number, fixedCents: number): number {
+  return Math.max(0, Math.round((grossCents * percent) / 100) + Math.round(fixedCents));
+}
 
-  const siteShareAgorot = Math.floor((netAgorot * PAYMENTS.siteSharePercent) / 100);
-  const developerPoolAgorot = netAgorot - siteShareAgorot;
+export function splitSale(grossCents: number, feeCents: number, hasPartner: boolean): SaleSplit {
+  if (!Number.isInteger(grossCents) || grossCents <= 0) throw new Error("invalid gross amount");
+  if (!Number.isInteger(feeCents) || feeCents < 0) throw new Error("invalid fee");
+  const siteShareCents = Math.floor((grossCents * PAYMENTS.siteSharePercent) / 100);
+  // עמלה חריגה לא יכולה להפוך את חלק המפתח לשלילי.
+  const fee = Math.min(feeCents, grossCents - siteShareCents);
+  const pool = grossCents - siteShareCents - fee;
+  const partnerCents = hasPartner ? Math.floor(pool / 2) : 0;
+  return { grossCents, feeCents: fee, siteShareCents, developerCents: pool - partnerCents, partnerCents };
+}
 
-  const payouts: SaleSplit["payouts"] = [];
-  if (hasPartner) {
-    const partnerAmount = Math.floor(developerPoolAgorot / 2);
-    payouts.push({ kind: "developer", amountAgorot: developerPoolAgorot - partnerAmount });
-    payouts.push({ kind: "partner", amountAgorot: partnerAmount });
-  } else {
-    payouts.push({ kind: "developer", amountAgorot: developerPoolAgorot });
-  }
-
-  return { grossAgorot, providerFeeAgorot, netAgorot, siteShareAgorot, developerPoolAgorot, payouts };
+export function usd(cents: number | null | undefined): string {
+  if (cents == null) return "—";
+  const sign = cents < 0 ? "-" : "";
+  return `${sign}$${(Math.abs(cents) / 100).toFixed(2)}`;
 }

@@ -9,6 +9,7 @@ import { isImagesBanned, IMAGES_BANNED_MESSAGE } from "@/lib/imageBan";
 import { validateVideoRequest, isValidVideoKey } from "@/lib/media";
 import { isAppHolder } from "@/lib/partners";
 import { screenshotLimitFor } from "@/lib/uploadQuota";
+import { hasSalesElseClear } from "@/lib/payments/orders";
 
 // עריכת פרטי הפרסום (שם/תיאור/קטגוריה/אייקון) - הבעלים של האפליקציה בלבד, או צוות.
 // שינוי פרטים בלבד (לא קובץ) לא מאפס את הבדיקה - זה נשאר כפי שהיה (מאושר/ממתין/וכו').
@@ -149,8 +150,16 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     }
   }
 
+  let backToReview = false;
   if (Object.keys(updates).length > 0) {
     updates.updated_at = new Date().toISOString();
+    // אפליקציה בתשלום: שינוי של מה שהקונים רואים חוזר לבדיקה, אחרת אפשר לאשר דבר אחד ולמכור דבר אחר.
+    const CONTENT = ["name", "short_description", "description_html", "category", "icon_key", "screenshot_keys", "video_key"];
+    const contentChanged = CONTENT.some((k) => k in updates && JSON.stringify(updates[k] ?? null) !== JSON.stringify(app[k] ?? null));
+    if (app.price_cents != null && !isStaff(profile) && contentChanged && (app.status === "approved" || app.status === "pending")) {
+      Object.assign(updates, { status: "pending", submitted_at: updates.updated_at, ai_attempts: 0 });
+      backToReview = app.status === "approved";
+    }
     const { error } = await admin.from("apps").update(updates).eq("id", app.id);
     if (error) {
       return NextResponse.json({ error: `שגיאה בעדכון האפליקציה: ${error.message}` }, { status: 500 });
@@ -213,7 +222,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   revalidatePath(`/users/${app.developer_id}`);
   if (app.partner_id) revalidatePath(`/users/${app.partner_id}`);
 
-  return NextResponse.json({ ok: true, iconUploadUrl, iconKey, screenshotUploads, videoUpload });
+  return NextResponse.json({ ok: true, iconUploadUrl, iconKey, screenshotUploads, videoUpload, backToReview });
 }
 
 export async function DELETE(request: Request, { params }: { params: { id: string } }) {
@@ -229,6 +238,17 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
   // צוות פיקוח (לא רק מנהל בפועל) יכול גם הוא למחוק אפליקציות - זה חלק מהרשאות הפיקוח הרגילות.
   const canDelete = (isOwner && app.status !== "approved") || isStaff(profile);
   if (!canDelete) return NextResponse.json({ error: "אין הרשאה למחוק אפליקציה זו" }, { status: 403 });
+
+  if (app.price_cents != null) {
+    // קניות הן רישום כספי, ולכן אפליקציה שנמכרה עוברת לארכיון ולא נמחקת.
+    if (await hasSalesElseClear("app_id", app.id)) {
+      return NextResponse.json({ error: "לאפליקציה הזו יש קניות, ולכן אי אפשר למחוק אותה. הצוות יכול להעביר אותה לארכיון." }, { status: 409 });
+    }
+    // דחייה לא נמחקת, כדי שהעלאה חוזרת של אותו דבר לא תגיע לאישור אוטומטי.
+    if (app.was_rejected && !isStaff(profile)) {
+      return NextResponse.json({ error: "אפליקציה בתשלום שלא אושרה אי אפשר למחוק. אפשר לתקן אותה ולשלוח שוב." }, { status: 409 });
+    }
+  }
 
   await deleteObject(BUCKETS.apps, app.file_key).catch(() => {});
   if (app.icon_key) await deleteObject(BUCKETS.assets, app.icon_key).catch(() => {});

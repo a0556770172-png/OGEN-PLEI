@@ -9,6 +9,7 @@ import type { AppRow, Category } from "@/types/database";
 import { formatFileSize } from "@/lib/format";
 import StatusBadge from "./StatusBadge";
 import DownloadButton from "./DownloadButton";
+import BuyAppButton from "./BuyAppButton";
 import ReportsMenu from "./ReportsMenu";
 import AppLikeButton from "./AppLikeButton";
 import AppReviews from "./AppReviews";
@@ -212,19 +213,21 @@ export default function AppModal({
               <p className="mt-1.5 text-xs text-gray-500">מפתח/חברת הפיתוח המקורית: <span className="text-gray-300">{app.developer_name}</span></p>
             )}
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-              <DownloadButton
-                appId={app.id}
-                slug={app.slug}
-                status={app.status}
-                downloadsCount={app.downloads_count}
-                isPaused={isPaused}
-                extra={
+              {(() => {
+                const extra = (
                   <>
                     <ReportsMenu appId={app.id} />
                     <AppLikeButton appId={app.id} />
                   </>
-                }
-              />
+                );
+                const download = (
+                  <DownloadButton appId={app.id} slug={app.slug} status={app.status} downloadsCount={app.downloads_count} isPaused={isPaused} extra={extra} />
+                );
+                if (app.price_cents == null) return download;
+                return (
+                  <BuyAppButton appId={app.id} priceCents={app.price_cents} deliveryType={app.delivery_type ?? "file"} canDownload={viewerIsStaff} download={download} extra={extra} />
+                );
+              })()}
             </div>
             <div className="mt-2 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
               <ScreenshotsButton keys={screenshotKeys} videoKey={videoKey} appName={app.name} />

@@ -338,7 +338,8 @@ export async function executeTool(name: string, rawArgs: any, ctx: ToolContext):
       let q = admin
         .from("apps")
         .select("id, name, short_description, category, version, min_android_version, offline_support, downloads_count, file_name, file_key, icon_key")
-        .eq("status", "approved");
+        .eq("status", "approved")
+        .is("price_cents", null);
       if (typeof args.category === "string" && args.category) q = q.eq("category", args.category);
       if (args.offline === true) q = q.eq("offline_support", "offline");
       if (typeof args.query === "string" && args.query.trim()) {
@@ -380,6 +381,7 @@ export async function executeTool(name: string, rawArgs: any, ctx: ToolContext):
         .select("*, developer:profiles!apps_developer_id_fkey(username)")
         .eq("id", String(args.app_id))
         .eq("status", "approved")
+        .is("price_cents", null)
         .single();
       if (!a) return { result: { error: "האפליקציה לא נמצאה או לא מאושרת" }, summary: "get_app_details → not found" };
       const [withRating] = await attachRatings(admin, [a]);
@@ -428,6 +430,7 @@ export async function executeTool(name: string, rawArgs: any, ctx: ToolContext):
           .from("apps")
           .select("id, name, short_description, category, downloads_count, file_name, file_key, icon_key")
           .eq("status", "approved")
+          .is("price_cents", null)
           .in("category", favCats)
           .order("downloads_count", { ascending: false })
           .limit(40);
@@ -438,6 +441,7 @@ export async function executeTool(name: string, rawArgs: any, ctx: ToolContext):
           .from("apps")
           .select("id, name, short_description, category, downloads_count, file_name, file_key, icon_key")
           .eq("status", "approved")
+          .is("price_cents", null)
           .order("downloads_count", { ascending: false })
           .limit(40);
         for (const r of data ?? []) {
@@ -546,6 +550,7 @@ export async function executeTool(name: string, rawArgs: any, ctx: ToolContext):
           .from("apps")
           .select("id")
           .eq("status", "approved")
+          .is("price_cents", null)
           .ilike("name", `%${name.replace(/[%,()]/g, " ")}%`)
           .limit(1)
           .maybeSingle();
@@ -735,6 +740,7 @@ export async function executeTool(name: string, rawArgs: any, ctx: ToolContext):
       const { data } = await admin
         .from("apps")
         .select("id, name, status")
+        .is("price_cents", null)
         .ilike("name", `%${term.replace(/[%,()]/g, " ")}%`)
         .limit(8);
       return {
@@ -897,6 +903,7 @@ export async function executeTool(name: string, rawArgs: any, ctx: ToolContext):
         .from("apps")
         .select("id, name, status, download_paused, download_paused_until, icon_key, category, downloads_count, file_name, file_key")
         .eq("id", String(args.app_id))
+        .is("price_cents", null)
         .single();
       if (!a || a.status !== "approved") return { result: { error: "האפליקציה לא נמצאה או לא זמינה להורדה" }, summary: "offer_download → not found" };
       const paused = a.download_paused || (a.download_paused_until && new Date(a.download_paused_until).getTime() > Date.now());

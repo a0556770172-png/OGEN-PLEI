@@ -73,7 +73,7 @@ export default function EditAppForm({
         await putToR2(json.iconUploadUrl, icon);
       }
 
-      setDetailsMsg("הפרטים נשמרו בהצלחה!");
+      setDetailsMsg(json.backToReview ? "הפרטים נשמרו, והאפליקציה חזרה לבדיקה." : "הפרטים נשמרו בהצלחה!");
       router.refresh();
     } catch (err: any) {
       setDetailsErr(err.message || "שגיאה כללית");
@@ -180,6 +180,9 @@ export default function EditAppForm({
         className="card flex flex-col gap-4 p-6"
       >
         <h2 className="font-bold text-white">פרטי הפרסום</h2>
+        {app.price_cents != null && !isStaffUser && (
+          <p className="rounded-xl border border-gold/40 bg-gold/10 p-3 text-sm text-gold">שינוי בשם, בתיאור, באייקון, בתמונות או בסרטון מחזיר את האפליקציה לבדיקה. עד האישור היא לא למכירה, ומי שכבר קנה ממשיך להשתמש.</p>
+        )}
 
         {detailsErr && (
           <div className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">

@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
-import { requireProfile } from "@/lib/auth-helpers";
+import { requireAdmin } from "@/lib/business/requireAdmin";
 import { recordRefund } from "@/lib/payments/orders";
 
-// רישום החזר כספי שבוצע בפורטל של הספר. הופך את הרווחים של ההזמנה. לא מבצע החזר בעצמו.
+// רישום החזר כספי שבוצע ב-PayPal. מבטל את הרווחים של ההזמנה. לא מבצע החזר בעצמו.
 export async function POST(request: Request) {
-  const result = await requireProfile();
-  if ("error" in result) return NextResponse.json({ error: result.error }, { status: result.status });
-  if (result.profile.role !== "admin") return NextResponse.json({ error: "רק מנהל" }, { status: 403 });
+  const a = await requireAdmin();
+  if ("res" in a) return a.res;
 
   const { orderId } = await request.json().catch(() => ({}));
   if (typeof orderId !== "string") return NextResponse.json({ error: "חסר מזהה הזמנה" }, { status: 400 });

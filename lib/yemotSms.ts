@@ -19,6 +19,8 @@ export const SMS_UNITS_PER_SEGMENT = 1;
 export const PRIVATE_KEYS = ["yemot_api_key", "yemot_system_number", "admin_alert_phone"] as const;
 
 export class SmsError extends Error {}
+// הבקשה יצאה ולא חזרה תשובה: ייתכן שההודעה נשלחה, ולכן לא שולחים שוב אוטומטית.
+export class SmsUnknownError extends SmsError {}
 
 export interface SmsConfig {
   apiKey: string;
@@ -110,7 +112,7 @@ export async function sendSms(c: SmsConfig, message: string, phones: string[] = 
   try {
     r = await fetch(API + "/switch/SendSms", { method: "POST", headers, body, signal: AbortSignal.timeout(30_000), cache: "no-store" });
   } catch {
-    throw new SmsError("אין חיבור לימות המשיח");
+    throw new SmsUnknownError("אין חיבור לימות המשיח");
   }
   const d: any = await r.json().catch(() => ({}));
   if (r.status !== 200 || d?.responseStatus !== "OK") {

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Send, Loader2, CheckCircle2, RotateCcw, MessageCircle, Paperclip, Plus, X,
-  Quote, Reply, Copy, Pencil, Trash2, Bold, Check, CheckCheck
+  Quote, Reply, Copy, Pencil, Trash2, Bold, Check, CheckCheck, Briefcase
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import TicketAttachment from "./TicketAttachment";
@@ -33,6 +33,10 @@ export default function TicketsPanel({
   const [messages, setMessages] = useState<TicketMessage[]>([]);
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(false);
+  const [businessVisible, setBusinessVisible] = useState(false);
+  useEffect(() => {
+    fetch("/api/tickets").then((r) => (r.ok ? r.json() : null)).then((j) => setBusinessVisible(!!j?.businessVisible)).catch(() => {});
+  }, []);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -80,9 +84,9 @@ export default function TicketsPanel({
       .select("*, user:profiles!tickets_user_id_fkey(username, email)")
       .order("updated_at", { ascending: false });
     const rows = (data as unknown as Ticket[]) ?? [];
-    // פתוחות קודם, סגורות אחר-כך - אבל בתוך כל קבוצה החדשות ביותר (updated_at) תמיד למעלה.
+    // פתוחות קודם, סגורות אחר-כך; פניות עסקיות לפני השאר - אבל בתוך כל קבוצה החדשות ביותר (updated_at) תמיד למעלה.
     // מיון לפי updated_at כבר בוצע בשרת, ו-Array.sort יציב (ES2019+) שומר על הסדר הזה בתוך כל קבוצה.
-    rows.sort((a, b) => (a.status === b.status ? 0 : a.status === "open" ? -1 : 1));
+    rows.sort((a, b) => (a.status !== b.status ? (a.status === "open" ? -1 : 1) : Number(b.is_business) - Number(a.is_business)));
     setTickets(rows);
     setLoading(false);
   }
@@ -183,6 +187,22 @@ export default function TicketsPanel({
       return;
     }
     if (selected?.status === "open") setSelected({ ...selected, status: "closed" });
+    await loadTickets();
+  }
+
+  // משתמש שסימן "עסקית" סתם - הצוות מחזיר לרגילה (וגם להפך).
+  async function toggleBusiness() {
+    if (!selected) return;
+    const next = !selected.is_business;
+    setBusy(true);
+    const res = await fetch(`/api/tickets/${selected.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isBusiness: next })
+    }).catch(() => null);
+    setBusy(false);
+    if (!res?.ok) return alert("השינוי נכשל");
+    setSelected({ ...selected, is_business: next });
     await loadTickets();
   }
 
@@ -371,11 +391,11 @@ export default function TicketsPanel({
                 key={t.id}
                 onClick={() => openTicket(t)}
                 className={`card flex items-center justify-between gap-2 p-4 text-right transition ${
-                  selected?.id === t.id ? "border-primary/60" : "hover:border-primary/30"
+                  selected?.id === t.id ? "border-primary/60" : t.is_business && t.status === "open" ? "border-gold/60 bg-gold/5" : "hover:border-primary/30"
                 }`}
               >
                 <div className="min-w-0">
-                  <p className="truncate font-bold text-white">{t.subject}</p>
+                  <p className="truncate font-bold text-white">{t.is_business && <span className="me-1.5 inline-flex items-center gap-1 rounded-full bg-gold px-2 py-0.5 align-middle text-[11px] font-black text-[#241a02]"><Briefcase className="h-3 w-3" /> עסקית</span>}{t.subject}</p>
                   <p className="truncate text-xs text-gray-500">{t.user?.username ?? t.user?.email ?? "משתמש"}</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
@@ -410,6 +430,11 @@ export default function TicketsPanel({
                   <h2 className="font-bold text-white">{selected.subject}</h2>
                   <p className="text-xs text-gray-500">{selected.user?.username ?? selected.user?.email}</p>
                 </div>
+                {businessVisible && (
+                  <button onClick={toggleBusiness} disabled={busy} className="btn-ghost ms-auto text-xs">
+                    <Briefcase className="h-3.5 w-3.5" /> {selected.is_business ? "סימון כרגילה" : "סימון כעסקית"}
+                  </button>
+                )}
                 <button onClick={toggleStatus} disabled={busy} className="btn-ghost text-xs">
                   {selected.status === "open" ? <><CheckCircle2 className="h-3.5 w-3.5" /> סגור פנייה</> : <><RotateCcw className="h-3.5 w-3.5" /> פתח מחדש</>}
                 </button>

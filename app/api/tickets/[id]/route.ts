@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireProfile, isStaff } from "@/lib/auth-helpers";
 import { createAdminSupabase } from "@/lib/supabase/admin";
+import { businessTrackReleased, isBusinessTrackVisible } from "@/lib/businessTrack";
 
 // שמות חברי הצוות שענו בשיחה - כדי שבתגובות יוצג מי מהצוות כתב. המשתמש עצמו לא יכול לקרוא
 // פרופילים של אחרים ישירות (RLS), לכן השמות מגיעים מכאן, ורק של מי ששלח הודעת צוות בשיחה הזו.
@@ -41,9 +42,14 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     return NextResponse.json({ error: "אין הרשאה" }, { status: 403 });
   }
 
-  const { status } = await request.json().catch(() => ({}));
-  if (status !== "open" && status !== "closed") {
+  const { status, isBusiness } = await request.json().catch(() => ({}));
+  const markBusiness = typeof isBusiness === "boolean";
+  if (!markBusiness && status !== "open" && status !== "closed") {
     return NextResponse.json({ error: "סטטוס לא חוקי" }, { status: 400 });
+  }
+
+  if (markBusiness && !isBusinessTrackVisible(profile, await businessTrackReleased())) {
+    return NextResponse.json({ error: "לא נמצא" }, { status: 404 });
   }
 
   const admin = createAdminSupabase();
@@ -56,7 +62,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     return NextResponse.json({ error: "שיחה זו משוייכת לחבר צוות אחר" }, { status: 403 });
   }
 
-  await admin.from("tickets").update({ status, updated_at: new Date().toISOString() }).eq("id", params.id);
+  await admin.from("tickets").update(markBusiness ? { is_business: isBusiness } : { status, updated_at: new Date().toISOString() }).eq("id", params.id);
 
   return NextResponse.json({ ok: true });
 }

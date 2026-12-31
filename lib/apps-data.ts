@@ -5,6 +5,7 @@ import type { AppRow } from "@/types/database";
 import { isUuid } from "./appPath";
 import { memo } from "./memo";
 import { isApk } from "./appKind";
+import { businessTrackReleased } from "./businessTrack";
 
 // PostgREST מחזיר לכל היותר 1000 שורות לשאילתה אחת (גם בלי limit בקוד) - ולכן ברגע שהיו באתר
 // יותר מ-1000 אפליקציות, עמוד הבית הציג רק 1000. דפדוף עם range() עד עמוד לא מלא מחזיר את כולן.
@@ -77,7 +78,7 @@ export function slimForCard(app: AppRow): AppRow {
 // (api/apps/[id]/description) והחיפוש בתוכנו נעשה בשרת (api/apps/search). התוצאה משותפת בין
 // גולשים ל-10 שניות.
 const LITE_COLUMNS =
-  "id, developer_id, partner_id, name, short_description, version, category, icon_key, file_name, file_key, file_size_bytes, min_android_version, status, downloads_count, platform_override, download_paused, download_paused_until, source, developer_name, offline_support, pinned, pinned_at, last_updated_at, published_at, created_at, updated_at, slug, screenshot_keys, video_key, package_name";
+  "id, developer_id, partner_id, name, short_description, version, category, icon_key, file_name, file_key, file_size_bytes, min_android_version, status, downloads_count, platform_override, download_paused, download_paused_until, source, developer_name, offline_support, pinned, pinned_at, last_updated_at, published_at, created_at, updated_at, slug, screenshot_keys, video_key, package_name, price_cents, delivery_type";
 
 // שאילתת השרת עצמה (admin) - התוצאה משותפת לכל הגולשים, ולכן לא תלויה בהרשאות של מי שפתח אותה
 // ראשון. נחשפים בה רק שדות ציבוריים (שם המפתח מוצג ממילא ברשימת המשתמשים).
@@ -98,7 +99,9 @@ export async function getApprovedAppsLite(): Promise<AppRow[]> {
     );
     // עמידות: אם עמודה חסרה (מיגרציה שעוד לא רצה) - חוזרים לשליפה המלאה הישנה
     if (error) return getApprovedApps();
-    return data.map((a) => ({ ...a, description_html: "" }));
+    // עד לשחרור המסלול העסקי, אפליקציות בתשלום לא מופיעות בחנות (המנהל רואה אותן ב-/premium וב-/business).
+    const visible = (await businessTrackReleased()) ? data : data.filter((a) => a.price_cents == null);
+    return visible.map((a) => ({ ...a, description_html: "" }));
   });
 }
 
@@ -149,7 +152,11 @@ export async function getApprovedAppByKeyCached(key: string): Promise<AppRow | n
     const admin = createAdminSupabase();
     const col = isUuid(k) ? "id" : "slug";
     const { data, error } = await admin.from("apps").select(APP_FULL_SELECT).eq(col, k).eq("status", "approved").maybeSingle();
-    if (!error) return (data as unknown as AppRow) ?? null;
+    if (!error) {
+      const row = (data as unknown as AppRow) ?? null;
+      // עד לשחרור המסלול העסקי אורח לא רואה אפליקציה בתשלום (גם לא את השם בכותרת הדף)
+      return row?.price_cents != null && !(await businessTrackReleased()) ? null : row;
+    }
     const { data: legacy } = await admin.from("apps").select(APP_FULL_SELECT_LEGACY).eq(col, k).eq("status", "approved").maybeSingle();
     return (legacy as unknown as AppRow) ?? null;
   });

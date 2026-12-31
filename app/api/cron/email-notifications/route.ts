@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { runEmailDigestBatch } from "@/lib/emailNotifications";
+import { runBusinessJobs } from "@/lib/business/jobs";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "לא מורשה" }, { status: 401 });
   }
 
-  const result = await runEmailDigestBatch();
-  return NextResponse.json(result, { status: result.ok ? 200 : 500 });
+  // אותו cron מריץ גם את בדיקת ה-AI לאפליקציות בתשלום ואת הדוח היומי ב-SMS (lib/business/jobs.ts).
+  const [result, business] = await Promise.all([runEmailDigestBatch(), runBusinessJobs()]);
+  return NextResponse.json({ ...result, business }, { status: result.ok ? 200 : 500 });
 }

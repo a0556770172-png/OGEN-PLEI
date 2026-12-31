@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { memo } from "@/lib/memo";
+import { businessTrackReleased } from "@/lib/businessTrack";
 
 export const dynamic = "force-dynamic";
 
@@ -11,11 +12,12 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     const admin = createAdminSupabase();
     const { data } = await admin
       .from("apps")
-      .select("description_html, screenshot_keys, video_key")
+      .select("description_html, screenshot_keys, video_key, price_cents")
       .eq("id", params.id)
       .eq("status", "approved")
       .maybeSingle();
     if (!data) return null;
+    if (data.price_cents != null && !(await businessTrackReleased())) return null;
     return {
       html: (data.description_html as string) ?? "",
       screenshotKeys: (data.screenshot_keys as string[] | null) ?? [],

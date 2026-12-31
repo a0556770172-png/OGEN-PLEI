@@ -2,6 +2,7 @@ import { createAdminSupabase } from "./supabase/admin";
 import { getAvatarUrl } from "./avatar";
 import { memo } from "./memo";
 import type { AppRow } from "@/types/database";
+import { businessTrackReleased } from "./businessTrack";
 
 // פרטים ציבוריים בלבד (לא חושפים אימייל/טלפון/סטטוס חסימה וכו') - נשלף כאן בצד השרת
 // עם ה-admin client (עוקף RLS) ומחזירים ללקוח רק את השדות הבטוחים האלה.
@@ -158,12 +159,14 @@ export async function getPublicUserDetail(id: string): Promise<PublicUserDetail 
   const { data: p } = await admin.from("profiles").select("*").eq("id", id).single();
   if (!p) return null;
 
-  const { data: appsData } = await admin
+  let appsQuery = admin
     .from("apps")
     .select("*, developer:profiles!apps_developer_id_fkey(username), partner:profiles!apps_partner_id_fkey(username)")
     .or(`developer_id.eq.${id},partner_id.eq.${id}`)
-    .eq("status", "approved")
-    .order("created_at", { ascending: false });
+    .eq("status", "approved");
+  // עד לשחרור המסלול העסקי, אפליקציות בתשלום לא מוצגות בפרופיל הציבורי.
+  if (!(await businessTrackReleased())) appsQuery = appsQuery.is("price_cents", null);
+  const { data: appsData } = await appsQuery.order("created_at", { ascending: false });
 
   return {
     id: p.id,

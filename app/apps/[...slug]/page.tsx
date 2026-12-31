@@ -18,6 +18,7 @@ import StatusBadge from "@/components/StatusBadge";
 import DownloadButton from "@/components/DownloadButton";
 import BuyAppButton from "@/components/BuyAppButton";
 import { businessTrackReleased, isBusinessTrackVisible } from "@/lib/businessTrack";
+import { hasBought } from "@/lib/payments/orders";
 import ReportsMenu from "@/components/ReportsMenu";
 import AppLikeButton from "@/components/AppLikeButton";
 import TopAdStrip from "@/components/TopAdStrip";
@@ -146,8 +147,10 @@ export default async function AppDetailPage({ params }: { params: { slug: string
   }
   const category = categories.find((c) => c.value === app.category)?.label ?? app.category;
   const isPaused = app.download_paused || (app.download_paused_until ? new Date(app.download_paused_until).getTime() > Date.now() : false);
-  // כפתור רכישה רק למי שרואה את המסלול העסקי (כרגע: מנהל, או כולם אחרי שחרור).
-  const showBuy = app.price_agorot != null && isBusinessTrackVisible(profile, await businessTrackReleased());
+  // עד לשחרור המסלול העסקי, אפליקציה בתשלום גלויה רק למנהל ולבעלים שלה.
+  // מי שקנה ממשיך לראות את מה שקנה גם אם האפליקציה הוסרה או שהמסלול הוסתר.
+  const bought = app.price_cents != null && !!user && (await hasBought(app.id, user.id));
+  if (app.price_cents != null && !bought && !isAppHolder(app, user?.id) && !isBusinessTrackVisible(profile, await businessTrackReleased())) notFound();
 
   // נתוני תוכנה מובנים (JSON-LD) לאפליקציות מאושרות - כך גוגל מזהה את שם האפליקציה כתוכנה
   // ויכול להציג אותה בתוצאות החיפוש לפי השם. רק לדפים שנכנסים לאינדקס (מאושרים).
@@ -166,8 +169,8 @@ export default async function AppDetailPage({ params }: { params: { slug: string
           ...(iconUrl ? { image: iconUrl.startsWith("http") ? iconUrl : `${SITE_URL}${iconUrl}` } : {}),
           offers: {
             "@type": "Offer",
-            price: app.price_agorot ? (app.price_agorot / 100).toFixed(2) : "0",
-            priceCurrency: "ILS",
+            price: app.price_cents ? (app.price_cents / 100).toFixed(2) : "0",
+            priceCurrency: "USD",
             availability: "https://schema.org/InStock"
           },
           publisher: { "@type": "Organization", name: "עוגן פליי", url: SITE_URL }
@@ -222,20 +225,28 @@ export default async function AppDetailPage({ params }: { params: { slug: string
               <p className="mt-1.5 text-xs text-gray-500">מפתח/חברת הפיתוח המקורית: <span className="text-gray-300">{app.developer_name}</span></p>
             )}
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-              <DownloadButton
-                appId={app.id}
-                slug={app.slug}
-                status={app.status}
-                downloadsCount={app.downloads_count}
-                isPaused={isPaused}
-                extra={
+              {(() => {
+                const extra = (
                   <>
                     <ReportsMenu appId={app.id} />
                     <AppLikeButton appId={app.id} />
                   </>
-                }
-              />
-              {showBuy && app.price_agorot != null && <BuyAppButton appId={app.id} priceAgorot={app.price_agorot} />}
+                );
+                const download = (
+                  <DownloadButton appId={app.id} slug={app.slug} status={bought ? "approved" : app.status} downloadsCount={app.downloads_count} isPaused={isPaused && !bought} extra={extra} />
+                );
+                if (app.price_cents == null || (app.status !== "approved" && !bought)) return download;
+                return (
+                  <BuyAppButton
+                    appId={app.id}
+                    priceCents={app.price_cents}
+                    deliveryType={app.delivery_type ?? "file"}
+                    canDownload={canEditPost}
+                    download={download}
+                    extra={extra}
+                  />
+                );
+              })()}
             </div>
             <div className="mt-3 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
               <ScreenshotsButton keys={app.screenshot_keys} videoKey={app.video_key} appName={app.name} />

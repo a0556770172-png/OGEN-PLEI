@@ -1,10 +1,8 @@
 import { NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
 import { requireProfile, isStaff } from "@/lib/auth-helpers";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { logAudit } from "@/lib/audit";
-import { notifyForApprovedApp } from "@/lib/notifications";
-import { awardUploadPointsOnce } from "@/lib/points";
+import { afterApproval, revalidateApp } from "@/lib/appReview";
 
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
   const result = await requireProfile();
@@ -37,24 +35,15 @@ export async function PATCH(request: Request, { params }: { params: { id: string
       review_note: note ?? null,
       reviewed_by: user.id,
       reviewed_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
+      updated_at: new Date().toISOString(),
+      // אפליקציה שנדחתה לא תאושר יותר אוטומטית ע"י ה-AI (lib/business/aiReview.ts)
+      ...(action === "reject" || action === "archive" ? { was_rejected: true } : action === "approve" ? { was_rejected: false } : {}),
+      // הוחזרה לתור ע"י הצוות - אדם מחליט, לא ה-AI
+      ...(action === "restore" ? { ai_attempts: 3 } : {})
     })
     .eq("id", params.id);
 
-  // העלאה פרטית שאושרה - רק עכשיו המפתח מקבל את מוניטין ההעלאה (פעם אחת לכל אפליקציה).
-  // אפליקציה ציבורית מקבלת את המוניטין שלה באישור ההצעה (app/api/suggestions/[id]).
-  if (action === "approve" && app.source !== "public_suggestion") {
-    await awardUploadPointsOnce(params.id, app.developer_id, app.partner_id).catch(() => {});
-  }
-
-  // אפליקציה שאושרה (חדשה או גרסה חדשה) - שולחים התראות למנויים.
-  if (action === "approve" && app.status !== "approved") {
-    try {
-      await notifyForApprovedApp(params.id);
-    } catch {
-      // התראות לא אמורות להכשיל את האישור
-    }
-  }
+  if (action === "approve") await afterApproval(app);
 
   if (action === "approve" || action === "reject") {
     await logAudit({
@@ -75,11 +64,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   // בחנות/בפרופיל הציבורי" - היא בעצם כן אושרה, רק שהדף שהוצג היה גרסה ישנה שנשמרה מקומית.
   // revalidatePath מנקה את זה באופן יזום ברגע האישור. באג ספציפי שתוקן כאן: הפרופיל הציבורי
   // (/users/[id]) לא היה ברשימת הנתיבים שמתנקים - רק "/users" (רשימת המשתמשים הכללית).
-  revalidatePath("/");
-  revalidatePath(`/apps/${params.id}`);
-  revalidatePath("/users");
-  revalidatePath(`/users/${app.developer_id}`);
-  if (app.partner_id) revalidatePath(`/users/${app.partner_id}`);
+  revalidateApp(app);
 
   return NextResponse.json({ ok: true });
 }

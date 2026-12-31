@@ -97,7 +97,9 @@ export interface AppRow {
   // שותף באפליקציה שיתופית (בעלות משותפת של שני משתמשים) - null באפליקציה רגילה. ראו lib/partners.ts.
   partner_id?: string | null;
   // מסלול עסקי (מיגרציה 0091): מחיר באגורות, null = חינמית. last_sale_at = מכירה אחרונה.
-  price_agorot?: number | null;
+  price_cents?: number | null;
+  delivery_type?: "file" | "key" | "contact";
+  submitted_at?: string;
   last_sale_at?: string | null;
   name: string;
   short_description: string;
@@ -192,6 +194,7 @@ export interface Ticket {
   subject: string;
   status: TicketStatus;
   started_by_staff: boolean;
+  is_business: boolean;
   assigned_staff_id: string | null;
   created_at: string;
   updated_at: string;

@@ -62,8 +62,11 @@ function AppCard({
       <div className="absolute inset-x-0 top-0 h-px shimmer-border opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
 
       {/* סימונים עדינים בפינה - נעוץ ע"י מנהל / עדכון גרסה זמין / עודכן לאחרונה (לא מעמיסים על הכרטיס) */}
-      {(app.pinned || hasUpdate || recentlyUpdated || heat !== undefined) && (
+      {(app.price_cents != null || app.pinned || hasUpdate || recentlyUpdated || heat !== undefined) && (
         <div className="absolute left-3 top-3 z-10 flex items-center gap-1.5">
+          {app.price_cents != null && (
+            <span dir="ltr" className="rounded-full bg-gold px-2 py-0.5 text-[11px] font-black text-[#241a02]">${(app.price_cents / 100).toFixed(2)}</span>
+          )}
           {heat !== undefined && (
             <span className="inline-flex items-center gap-1 rounded-full bg-orange-500/20 px-2 py-0.5 text-[10px] font-bold text-orange-300 ring-1 ring-orange-400/40">
               <Flame className="h-3 w-3" /> {heat > 0 ? `${heat.toLocaleString("he-IL")} השבוע` : "מבוקש"}

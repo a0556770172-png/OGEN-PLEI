@@ -7,7 +7,8 @@ import { awardAppPoints } from "@/lib/points";
 import { maybeGrantProMaxForApp } from "@/lib/proMax";
 import { isAppHolder } from "@/lib/partners";
 import { notifyQualityThresholds } from "@/lib/qualityAlerts";
-import { hasPaidAccess } from "@/lib/payments/orders";
+import { hasBought } from "@/lib/payments/orders";
+import { businessTrackReleased } from "@/lib/businessTrack";
 
 export async function POST(request: Request, { params }: { params: { appId: string } }) {
   const supabase = createServerSupabase();
@@ -24,18 +25,26 @@ export async function POST(request: Request, { params }: { params: { appId: stri
 
   const isOwner = isAppHolder(app, user.id);
   let isStaffUser = false;
+  let isAdminUser = false;
   if (!isOwner) {
     const { data: reqProfile } = await admin.from("profiles").select("role, is_moderator").eq("id", user.id).single();
     isStaffUser = !!reqProfile && (reqProfile.role === "admin" || !!reqProfile.is_moderator);
+    isAdminUser = reqProfile?.role === "admin";
   }
   const isOwnerOrStaff = isOwner || isStaffUser;
 
-  if (app.status !== "approved" && !isOwnerOrStaff) {
+  // מי שקנה מוריד תמיד: גם אם האפליקציה הוסרה, הושהתה או חזרה לבדיקה אחרי הקנייה.
+  const bought = app.price_cents != null && !isOwner && (await hasBought(app.id, user.id));
+  if (app.price_cents != null && !isOwner && !isAdminUser && !bought && !(await businessTrackReleased())) {
+    return NextResponse.json({ error: "האפליקציה לא נמצאה" }, { status: 404 });
+  }
+
+  if (app.status !== "approved" && !isOwnerOrStaff && !bought) {
     return NextResponse.json({ error: "האפליקציה אינה זמינה להורדה" }, { status: 403 });
   }
 
   // המפתח (או צוות) יכולים להוריד גם כשההורדה מושהית, כדי לבדוק את הקובץ - זה חוסם רק הורדות של אחרים
-  if (!isOwnerOrStaff) {
+  if (!isOwnerOrStaff && !bought) {
     const pausedIndefinitely = app.download_paused;
     const pausedUntil = app.download_paused_until ? new Date(app.download_paused_until) : null;
     const pausedTemporarily = pausedUntil && pausedUntil.getTime() > Date.now();
@@ -44,10 +53,10 @@ export async function POST(request: Request, { params }: { params: { appId: stri
     }
   }
 
-  // אפליקציה בתשלום (מסלול עסקי): רק בעלים/צוות או מי שרכש אותה יכולים להוריד.
-  // אפליקציות חינמיות לא מושפעות מזה בכלל.
-  const isPaidApp = app.price_agorot != null;
-  if (isPaidApp && !isOwnerOrStaff && !(await hasPaidAccess(app.id, user.id, app))) {
+  // אפליקציה שהקובץ שלה נעול: רק בעלים/צוות או מי שרכש אותה יכולים להוריד. באפליקציה עם מפתח
+  // הפעלה או יצירת קשר הקובץ פתוח להורדה, והתשלום הוא על ההפעלה.
+  const isLockedFile = app.price_cents != null && app.delivery_type === "file";
+  if (isLockedFile && !isOwnerOrStaff && !bought) {
     return NextResponse.json({ error: "זו אפליקציה בתשלום - יש לרכוש אותה לפני ההורדה" }, { status: 402 });
   }
 
