@@ -1,7 +1,8 @@
 {
-  "versionCode": 4,
-  "versionName": "1.3",
+  "versionCode": 5,
+  "versionName": "1.4",
   "apk": "https://ogenplay.com/app/ogenplay.apk",
-  "sha256": "26964625a83ca9dbb48b2a7fae5cb5a820206db4e9e0438c7f8b55613a090c67",
-  "minVersionCode": 4
+  "sha256": "43008ec667a23f2253de58fc8dbf42327f09ec77671c87ddaf64186da992d908",
+  "minVersionCode": 5,
+  "notes": "• כפתור חיפוש בלשונית החנות\n• תוקן: עמוד בקשות הקהילה נחתך בצד\n• בבקשה שבוצעה: כפתור \"לצפייה בתוכנה\"\n• בפעמון: \"סמן הכל כנקרא\""
 }
