@@ -1,5 +1,6 @@
 package com.ogenplay.app
 
+import android.content.Context
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AlertDialog
@@ -124,8 +125,27 @@ class MainActivity : AppCompatActivity() {
         else if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl(Config.BASE + "/")
 
         checkWebViewVersion()
+        showWhatsNew()
         // בהפעלה הראשונה שואלים על הסינון, ואם החיבור נכשל קודם - טוענים שוב אחרי הבחירה
         if (Settings(this).filter == null) Filter.choose(this, false) { retry() }
+    }
+
+    /** אחרי עדכון (לא בהתקנה ראשונה) - פעם אחת, מה השתנה בגרסה. */
+    private fun showWhatsNew() {
+        val prefs = getSharedPreferences("app", Context.MODE_PRIVATE)
+        if (prefs.getInt("whats_new_seen", 0) >= BuildConfig.VERSION_CODE) return
+        val updated = runCatching {
+            @Suppress("DEPRECATION")
+            val info = packageManager.getPackageInfo(packageName, 0)
+            info.lastUpdateTime > info.firstInstallTime
+        }.getOrDefault(false)
+        prefs.edit().putInt("whats_new_seen", BuildConfig.VERSION_CODE).apply()
+        if (!updated) return
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.whats_new_title, BuildConfig.VERSION_NAME))
+            .setMessage(R.string.whats_new_body)
+            .setPositiveButton(R.string.ok, null)
+            .show()
     }
 
     override fun onNewIntent(intent: Intent) {

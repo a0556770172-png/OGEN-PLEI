@@ -68,8 +68,8 @@ export default function CommunityReviewQueue() {
         requests.map((r) => (
           <div key={r.id} className="card flex flex-wrap items-start justify-between gap-3 p-5">
             <div className="min-w-0 flex-1">
-              <h3 className="font-bold text-white">{r.title}</h3>
-              {r.note && <p className="mt-0.5 text-sm text-gray-400">{r.note}</p>}
+              <h3 className="font-bold text-white [overflow-wrap:anywhere]">{r.title}</h3>
+              {r.note && <p className="mt-0.5 text-sm text-gray-400 [overflow-wrap:anywhere]">{r.note}</p>}
               <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-gray-500">
                 {r.requester?.username && <span>ביקש/ה: <span className="text-gray-300">{r.requester.username}</span></span>}
                 <span className="inline-flex items-center gap-1">

@@ -38,6 +38,7 @@ gradle assembleRelease
 2. לבנות, ולהעתיק את ה-APK החתום אל `public/app/ogenplay.apk`
 3. לעדכן את `public/app-version.json`:
    - `versionCode`, `versionName` - כמו ב-build.gradle
+   - `notes` - מה חדש, מוצג במסך העדכון (מגרסה 1.4). את `whats_new_body` ב-strings.xml מעדכנים גם
    - `apk` - `https://ogenplay.com/app/ogenplay.apk`
    - `sha256` - טביעת האצבע של הקובץ (`certutil -hashfile ogenplay.apk SHA256`)
    - `minVersionCode` - רלוונטי רק לגרסאות עד 1.2. מגרסה 1.3 **כל** עדכון הוא חובה

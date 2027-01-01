@@ -50,6 +50,8 @@
     <string name="update_ready">העדכון מוכן — לחצו להתקנה</string>
     <string name="update_failed">העדכון נכשל, ננסה שוב מאוחר יותר</string>
     <string name="need_install_update">אשרו לעוגן פליי להתקין אפליקציות, ואז חזרו</string>
+    <string name="whats_new_title">מה חדש בגרסה %1$s</string>
+    <string name="whats_new_body">• כפתור חיפוש בלשונית החנות\n\n• תוקן: עמוד בקשות הקהילה נחתך בצד\n\n• בבקשה שבוצעה: כפתור \"לצפייה בתוכנה\"\n\n• בפעמון: \"סמן הכל כנקרא\"\n\n• תוקנו חלונות שנחתכו במסכים קטנים</string>
     <string name="settings">הגדרות</string>
     <string name="mode_title">כשלוחצים הורדה בחנות</string>
     <string name="mode_install">להתקין ישירות</string>

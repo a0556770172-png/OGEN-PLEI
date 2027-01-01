@@ -46,6 +46,8 @@ class UpdateActivity : AppCompatActivity() {
             finish()
             return
         }
+        ui.notes.text = Updater.pending(this)?.notes.orEmpty()
+        ui.notes.visibility = if (ui.notes.text.isEmpty()) View.GONE else View.VISIBLE
         if (waitingForPermission && Installer.allowed(this)) start()
         waitingForPermission = false
         // אם הגרסה פורסמה מחדש או בוטלה בינתיים - מתעדכנים

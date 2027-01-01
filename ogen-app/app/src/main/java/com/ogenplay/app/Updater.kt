@@ -9,7 +9,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
-data class Update(val versionCode: Int, val versionName: String, val apk: String, val sha256: String)
+data class Update(val versionCode: Int, val versionName: String, val apk: String, val sha256: String, val notes: String)
 
 /**
  * עדכון עצמי: בודק את app-version.json באתר, מוריד את ה-APK, מוודא שהוא בדיוק הקובץ שפורסם
@@ -44,7 +44,8 @@ object Updater {
             info.getInt("versionCode"),
             info.optString("versionName"),
             info.optString("apk"),
-            info.optString("sha256").lowercase()
+            info.optString("sha256").lowercase(),
+            info.optString("notes")
         )
         return update.takeIf {
             it.versionCode > BuildConfig.VERSION_CODE && it.sha256.length == 64 && Config.isSite(Uri.parse(it.apk))

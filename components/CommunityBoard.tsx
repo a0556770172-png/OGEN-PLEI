@@ -205,10 +205,10 @@ export default function CommunityBoard({
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="mb-1 flex flex-wrap items-center gap-2">
-                      <h3 className="font-bold text-white">{r.title}</h3>
+                      <h3 className="min-w-0 font-bold text-white [overflow-wrap:anywhere]">{r.title}</h3>
                       <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${st.cls}`}>{st.label}</span>
                     </div>
-                    {r.note && <p className="text-sm text-gray-400">{r.note}</p>}
+                    {r.note && <p className="whitespace-pre-line text-sm text-gray-400 [overflow-wrap:anywhere]">{r.note}</p>}
                     <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-gray-500">
                       {r.requester?.username && <span>ביקש/ה: <Link href={`/users/${r.requested_by}`} className="text-gray-300 hover:text-primary-light hover:underline">{r.requester.username}</Link></span>}
                       {r.claimer?.username && <span>מתנדב: <Link href={`/users/${r.claimed_by}`} className="text-primary-light hover:underline">{r.claimer.username}</Link></span>}
