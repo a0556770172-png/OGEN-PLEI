@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, m as motion } from "framer-motion";
 import { Bot, X, Plus, MessageCircle, ArrowLeft, Sparkles } from "lucide-react";
-import BotChat, { isBotOpenerOff } from "./BotChat";
+import BotChat, { isBotOpenerOff, turnBotOpenerOff } from "./BotChat";
 import { getMe, onMeChange, cachedJson } from "@/lib/clientSession";
 
 // כפתור צף יחיד (פינה שמאלית-תחתונה) שמאחד את העוזר (AI) ואת ההודעות בין משתמשים.
@@ -131,6 +131,16 @@ export default function BotWidget() {
                   ))}
                 </div>
               )}
+              <button
+                onClick={() => {
+                  turnBotOpenerOff();
+                  setPeek(null);
+                }}
+                title="אפשר להחזיר בכל רגע בהגדרות העוזר"
+                className="mt-3 w-full border-t border-border/60 pt-2.5 text-center text-xs font-semibold text-gray-500 transition hover:text-white"
+              >
+                אל תקפוץ לי בכניסה לאתר
+              </button>
             </div>
           </motion.div>
         )}

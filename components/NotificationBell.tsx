@@ -3,9 +3,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { cachedJson, invalidateJson } from "@/lib/clientSession";
 import { useVisibleInterval } from "@/lib/useVisibleInterval";
+import { useTabTitleBadge } from "@/lib/useTabTitleBadge";
 import { Bell, MessageCircle, Siren, Package, Sparkles, Lightbulb, Users, ShieldAlert, KeyRound, CheckCheck, AlertTriangle, ServerCrash, Gem } from "lucide-react";
 
 type Conversation = { type: "ticket" | "council"; id: string; title: string; unreadCount: number };
+const READ_EVENT = "ogen-notif-read";
 type FeedItem = { id: string; kind: string; title: string; body: string; url: string | null; seen_at: string | null; created_at: string };
 
 // פעמון התראות בניווט לכל משתמש מחובר. שני מקורות:
@@ -63,6 +65,39 @@ export default function NotificationBell({
 
   const convTotal = conversations.reduce((sum, c) => sum + c.unreadCount, 0);
   const total = convTotal + feedUnread;
+  const hasUnread = total > 0 || feed.some((f) => !f.seen_at);
+
+  useTabTitleBadge(total);
+  // בלשונית ברקע בודקים בקצב איטי, כדי שהמספר בלשונית יתעדכן גם כשהאתר לא מוצג
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (document.visibilityState === "hidden") load();
+    }, 180_000);
+    return () => clearInterval(t);
+  }, [load]);
+  // יש שני פעמונים בניווט (מחשב ונייד) - כשאחד מסמן כנקרא, גם השני מתעדכן
+  useEffect(() => {
+    window.addEventListener(READ_EVENT, load);
+    return () => window.removeEventListener(READ_EVENT, load);
+  }, [load]);
+
+  async function markAllRead() {
+    const calls = [
+      fetch("/api/notifications/feed", { method: "POST" }),
+      ...conversations.map((c) =>
+        fetch(c.type === "ticket" ? `/api/tickets/${c.id}/mark-read` : `/api/council/threads/${c.id}/mark-read`, { method: "POST" })
+      )
+    ];
+    const results = await Promise.all(calls.map((p) => p.then((r) => r.ok).catch(() => false)));
+    invalidateJson("/api/notifications");
+    if (results.every(Boolean)) {
+      const now = new Date().toISOString();
+      setConversations([]);
+      setFeed((items) => items.map((f) => (f.seen_at ? f : { ...f, seen_at: now })));
+      setFeedUnread(0);
+    }
+    window.dispatchEvent(new Event(READ_EVENT));
+  }
 
   function hrefForConv(c: Conversation) {
     if (c.type === "council") return `${dashboardBase ?? "/dashboard/admin"}?tab=council`;
@@ -114,6 +149,14 @@ export default function NotificationBell({
 
       {open && (
         <div className="absolute end-0 top-full z-50 mt-2 max-h-[70vh] w-80 overflow-y-auto rounded-xl border border-border bg-surface p-2 shadow-2xl">
+          {hasUnread && (
+            <button
+              onClick={markAllRead}
+              className="mb-1 flex w-full items-center justify-center gap-1.5 rounded-lg bg-primary/15 px-3 py-1.5 text-xs font-bold text-primary-light transition hover:bg-primary/25"
+            >
+              <CheckCheck className="h-3.5 w-3.5" /> סמן הכל כנקרא
+            </button>
+          )}
           {isAdmin && feed.length > 0 && (
             <button
               onClick={clearAll}

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, Star, LayoutGrid, Crown, Gem, Pencil, PauseCircle, PlayCircle, Loader2, User, Users } from "lucide-react";
+import { Plus, Star, LayoutGrid, Crown, Gem, Pencil, PauseCircle, PlayCircle, Loader2, User, Users, MessageSquare } from "lucide-react";
 import StatusBadge from "@/components/StatusBadge";
 import ProRequestButton from "@/components/ProRequestButton";
 import DeleteAppButton from "@/components/DeleteAppButton";
@@ -164,10 +164,18 @@ export default function DeveloperAppsPanel({
           <div className="flex-1">
             <p className="text-xs text-gray-500">מסלול</p>
             <p className={`mb-1 text-xl font-black ${isProMax ? "text-purple-400" : ""}`}>{planName({ is_pro: isPro, is_pro_max: isProMax })}</p>
-            {!isProMax && <ProRequestButton proStatus={proStatus} adminMessage={proAdminMessage} />}
+            {!isProMax && <ProRequestButton proStatus={proStatus} isPro={isPro} />}
           </div>
         </div>
       </div>
+
+      {/* תשובת הצוות על בקשת PRO - בשורה ברוחב מלא (בתוך כרטיס המסלול הצר היא נמתחה ועיוותה את העמוד) */}
+      {proAdminMessage && !isProMax && (
+        <div className="card flex items-start gap-2 p-4 text-sm leading-relaxed text-gray-400">
+          <MessageSquare className="mt-1 h-4 w-4 shrink-0 text-primary-light" />
+          <p>{proAdminMessage}</p>
+        </div>
+      )}
 
       <ProMaxCard isProMax={isProMax} bigUploadUsedAt={bigUploadUsedAt} qualifiedDownloads={qualifiedDownloads} />
 

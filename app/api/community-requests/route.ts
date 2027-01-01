@@ -3,7 +3,7 @@ import { requireProfile } from "@/lib/auth-helpers";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { notifyForCommunityRequest } from "@/lib/notifications";
-import { releaseStaleClaims } from "@/lib/communityRequests";
+import { releaseStaleClaims, resolveFulfilledApps } from "@/lib/communityRequests";
 
 export const dynamic = "force-dynamic";
 
@@ -30,8 +30,11 @@ export async function GET() {
   const { data: commentRows } = await admin.from("community_request_comments").select("request_id");
   for (const c of commentRows ?? []) commentCounts.set(c.request_id, (commentCounts.get(c.request_id) ?? 0) + 1);
 
+  const appByRequest = await resolveFulfilledApps(rows).catch(() => null);
+
   const enriched = rows.map((r) => ({
     ...r,
+    fulfilled_app_id: appByRequest ? appByRequest.get(r.id) ?? null : r.fulfilled_app_id,
     requester: userMap.get(r.requested_by) ?? null,
     claimer: r.claimed_by ? userMap.get(r.claimed_by) ?? null : null,
     fulfiller: r.fulfilled_by ? userMap.get(r.fulfilled_by) ?? null : null,

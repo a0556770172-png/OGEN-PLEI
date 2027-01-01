@@ -80,12 +80,14 @@ export default async function ProfilePage() {
 
     const { data: lastProRequest } = await supabase
       .from("pro_requests")
-      .select("admin_message")
+      .select("admin_message, status")
       .eq("developer_id", user.id)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    proAdminMessage = lastProRequest?.admin_message ?? null;
+    // אחרי שהחשבון כבר PRO, התשובה האוטומטית שנשמרה על בקשה ממתינה כבר לא רלוונטית
+    const outdated = profile.is_pro && lastProRequest?.status !== "approved";
+    proAdminMessage = outdated ? null : lastProRequest?.admin_message ?? null;
   }
 
   // PRO MAX: מי שעוד אין לו רואה כמה הורדות מזכות נצברו. אם כבר עבר את הסף (למשל חשבון חסום

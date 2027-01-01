@@ -18,6 +18,14 @@ export function isBotOpenerOff(): boolean {
   }
 }
 
+export function turnBotOpenerOff() {
+  try {
+    localStorage.setItem(OPENER_OFF_KEY, "1");
+  } catch {
+    // ignore
+  }
+}
+
 interface ProposedAction {
   kind: "support_ticket" | "app_suggestion";
   summary: string;

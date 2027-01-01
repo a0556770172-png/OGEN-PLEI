@@ -5,6 +5,7 @@ import { m as motion, AnimatePresence } from "framer-motion";
 import { Users, Plus, Loader2, ExternalLink, HandHelping, X, Check, Trash2, RotateCcw, UploadCloud, Send, AlertCircle, Link2 } from "lucide-react";
 import type { Category, CommunityRequest } from "@/types/database";
 import CommunityComments from "./CommunityComments";
+import CommunityAppPicker from "./CommunityAppPicker";
 
 const STATUS: Record<string, { label: string; cls: string }> = {
   open: { label: "פתוחה למתנדבים", cls: "bg-gold/15 text-gold" },
@@ -33,6 +34,8 @@ export default function CommunityBoard({
   const [requests, setRequests] = useState<CommunityRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  // בקשה שפתוחה בה כרגע בחירת התוכנה שהועלתה, ולשם מה (סימון בוצעה / קישור בלבד)
+  const [picker, setPicker] = useState<{ id: string; action: "fulfill" | "link_app" } | null>(null);
   const [showForm, setShowForm] = useState(false);
 
   const [title, setTitle] = useState("");
@@ -76,15 +79,18 @@ export default function CommunityBoard({
     load();
   }
 
-  async function act(id: string, action: string) {
+  async function act(id: string, action: string, fulfilledAppId?: string) {
     setBusyId(id);
     const res = await fetch(`/api/community-requests/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action })
+      body: JSON.stringify({ action, fulfilledAppId })
     });
     setBusyId(null);
-    if (res.ok) load();
+    if (res.ok) {
+      setPicker(null);
+      load();
+    }
     else {
       const json = await res.json().catch(() => ({}));
       alert(json.error || "שגיאה בפעולה");
@@ -192,6 +198,8 @@ export default function CommunityBoard({
             const isRequester = currentUserId === r.requested_by;
             const isClaimer = currentUserId === r.claimed_by;
             const canClaim = currentUserId && r.status === "open";
+            const isDone = r.status === "fulfilled" || r.status === "pending_review";
+            const canLink = isDone && !r.fulfilled_app_id && (isStaffUser || isClaimer || isRequester || currentUserId === r.fulfilled_by);
             return (
               <div key={r.id} className="card flex flex-col gap-3 p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -214,15 +222,20 @@ export default function CommunityBoard({
                           <ExternalLink className="h-3.5 w-3.5" /> הבקשה המקורית
                         </a>
                       )}
-                      {r.fulfilled_app_id && (
-                        <Link href={`/apps/${r.fulfilled_app_id}`} className="inline-flex items-center gap-1 text-accent hover:underline">
-                          <Check className="h-3.5 w-3.5" /> לאפליקציה שהועלתה
-                        </Link>
-                      )}
                     </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    {r.fulfilled_app_id && (
+                      <Link href={`/apps/${r.fulfilled_app_id}`} className="btn-primary !px-3 !py-2 text-xs">
+                        <ExternalLink className="h-3.5 w-3.5" /> לצפייה בתוכנה
+                      </Link>
+                    )}
+                    {canLink && (
+                      <button onClick={() => setPicker({ id: r.id, action: "link_app" })} className="inline-flex items-center gap-1 rounded-xl bg-primary/15 px-3 py-2 text-xs font-bold text-primary-light transition hover:bg-primary/25">
+                        <Link2 className="h-3.5 w-3.5" /> קישור לתוכנה שהועלתה
+                      </button>
+                    )}
                     {canClaim && !isRequester && (
                       <button onClick={() => act(r.id, "claim")} disabled={busyId === r.id} className="inline-flex items-center gap-1 rounded-xl bg-primary/15 px-3 py-2 text-xs font-bold text-primary-light transition hover:bg-primary/25">
                         <HandHelping className="h-3.5 w-3.5" /> אני מתנדב/ת
@@ -233,7 +246,7 @@ export default function CommunityBoard({
                         <Link href="/suggest-app" className="inline-flex items-center gap-1 rounded-xl bg-accent/15 px-3 py-2 text-xs font-bold text-accent transition hover:bg-accent/25">
                           <UploadCloud className="h-3.5 w-3.5" /> העלאת הקובץ
                         </Link>
-                        <button onClick={() => act(r.id, "fulfill")} disabled={busyId === r.id} className="inline-flex items-center gap-1 rounded-xl bg-accent/15 px-3 py-2 text-xs font-bold text-accent transition hover:bg-accent/25">
+                        <button onClick={() => setPicker({ id: r.id, action: "fulfill" })} disabled={busyId === r.id} className="inline-flex items-center gap-1 rounded-xl bg-accent/15 px-3 py-2 text-xs font-bold text-accent transition hover:bg-accent/25">
                           <Check className="h-3.5 w-3.5" /> {isStaffUser ? "סמן כבוצע" : "סמן כבוצע (לאישור צוות)"}
                         </button>
                         <button onClick={() => act(r.id, "unclaim")} disabled={busyId === r.id} className="inline-flex items-center gap-1 rounded-xl bg-surface2 px-3 py-2 text-xs font-bold text-gray-400 transition hover:text-white">
@@ -274,6 +287,15 @@ export default function CommunityBoard({
                     )}
                   </div>
                 </div>
+                {picker?.id === r.id && (
+                  <CommunityAppPicker
+                    initialQuery={r.title}
+                    busy={busyId === r.id}
+                    onPick={(appId) => act(r.id, picker.action, appId)}
+                    onSkip={picker.action === "fulfill" ? () => act(r.id, "fulfill") : undefined}
+                    onCancel={() => setPicker(null)}
+                  />
+                )}
                 <CommunityComments
                   requestId={r.id}
                   initialCount={r.comments_count ?? 0}

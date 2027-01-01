@@ -1,9 +1,9 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Crown, Loader2, MessageSquare } from "lucide-react";
+import { Crown, Loader2 } from "lucide-react";
 
-export default function ProRequestButton({ proStatus, adminMessage }: { proStatus: string; adminMessage?: string | null }) {
+export default function ProRequestButton({ proStatus, isPro }: { proStatus: string; isPro: boolean }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -18,28 +18,12 @@ export default function ProRequestButton({ proStatus, adminMessage }: { proStatu
     router.refresh();
   }
 
-  const messageBox = adminMessage ? (
-    <p className="mt-1.5 flex items-start gap-1.5 text-xs text-gray-400">
-      <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary-light" />
-      <span>"{adminMessage}"</span>
-    </p>
-  ) : null;
-
-  if (proStatus === "approved") {
-    return (
-      <div>
-        <span className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-3 py-1.5 text-xs font-bold text-gold"><Crown className="h-3.5 w-3.5" /> חשבון PRO פעיל</span>
-        {messageBox}
-      </div>
-    );
+  // מי שכבר PRO (גם אם קיבל אותו דרך מוניטין או מהמנהל, בלי קשר לבקשה) רואה רק את התג
+  if (isPro || proStatus === "approved") {
+    return <span className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-3 py-1.5 text-xs font-bold text-gold"><Crown className="h-3.5 w-3.5" /> חשבון PRO פעיל</span>;
   }
   if (proStatus === "requested") {
-    return (
-      <div>
-        <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-3 py-1.5 text-xs font-bold text-primary-light">בקשת PRO ממתינה לאישור מנהל</span>
-        {messageBox}
-      </div>
-    );
+    return <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-3 py-1.5 text-xs font-bold text-primary-light">בקשת PRO ממתינה לאישור מנהל</span>;
   }
 
   return (
@@ -49,7 +33,6 @@ export default function ProRequestButton({ proStatus, adminMessage }: { proStatu
         בקש שדרוג לחשבון PRO
       </button>
       {error && <p className="text-xs text-red-400">{error}</p>}
-      {messageBox}
     </div>
   );
 }

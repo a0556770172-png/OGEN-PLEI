@@ -26,6 +26,12 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   const isRequester = req.requested_by === user.id;
   const isClaimer = req.claimed_by === user.id;
 
+  // קישור לתוכנה שהועלתה - רק לתוכנה שבאמת מפורסמת בחנות
+  if (typeof fulfilledAppId === "string" && fulfilledAppId) {
+    const { data: app } = await admin.from("apps").select("id").eq("id", fulfilledAppId).eq("status", "approved").maybeSingle();
+    if (!app) return NextResponse.json({ error: "התוכנה שנבחרה לא נמצאה בחנות" }, { status: 400 });
+  }
+
   const now = new Date().toISOString();
   const patch: Record<string, any> = { updated_at: now };
 
@@ -144,6 +150,22 @@ export async function PATCH(request: Request, { params }: { params: { id: string
       patch.fulfilled_by = null;
       patch.fulfilled_app_id = null;
       break;
+
+    // קישור (או החלפת קישור) לתוכנה שהועלתה, בבקשה שכבר סומנה כבוצעה
+    case "link_app": {
+      if (!isClaimer && !isRequester && req.fulfilled_by !== user.id && !staff) {
+        return NextResponse.json({ error: "אין הרשאה לקשר תוכנה לבקשה זו" }, { status: 403 });
+      }
+      if (req.status !== "fulfilled" && req.status !== "pending_review") {
+        return NextResponse.json({ error: "אפשר לקשר תוכנה רק לבקשה שסומנה כבוצעה" }, { status: 400 });
+      }
+      if (req.fulfilled_app_id && req.status === "fulfilled" && !staff) {
+        return NextResponse.json({ error: "כבר מקושרת תוכנה לבקשה - רק צוות יכול להחליף" }, { status: 403 });
+      }
+      if (typeof fulfilledAppId !== "string" || !fulfilledAppId) return NextResponse.json({ error: "יש לבחור תוכנה" }, { status: 400 });
+      patch.fulfilled_app_id = fulfilledAppId;
+      break;
+    }
 
     // סגירת הבקשה (כבר לא רלוונטית) - המבקש או צוות.
     case "close":
